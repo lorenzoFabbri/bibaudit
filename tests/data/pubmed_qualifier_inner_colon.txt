@@ -1,13 +1,17 @@
 
 PMID- 42552576
 OWN - NLM
-STAT- Publisher
-LR  - 20260805
+STAT- MEDLINE
+DCOM- 20261130
+LR  - 20261201
 IS  - 1538-943X (Electronic)
 IS  - 1058-2916 (Linking)
-DP  - 2026 Aug 5
+VI  - 72
+IP  - 12
+DP  - 2026 Dec 1
 TI  - Novel Explantation Protocol for Cardiac Recovery and Device Weaning Post-Left 
       Ventricular Assist Device Therapy: A Single-Center Experience.
+PG  - e424-e429
 LID - 10.1097/MAT.0000000000002689 [doi]
 AB  - Although some patients may exhibit significant myocardial improvement after the 
       placement of a durable left ventricular assist device (LVAD), there are no 
@@ -50,6 +54,7 @@ AU  - Kamath MY
 AUID- ORCID: 0000-0002-6585-7561
 AD  - Division of Cardiology, University of California, Los Angeles, California.
 LA  - eng
+PT  - Case Reports
 PT  - Journal Article
 DEP - 20260805
 PL  - United States
@@ -57,6 +62,16 @@ TA  - ASAIO J
 JT  - ASAIO journal (American Society for Artificial Internal Organs : 1992)
 JID - 9204109
 SB  - IM
+MH  - Humans
+MH  - *Heart-Assist Devices
+MH  - *Device Removal/methods
+MH  - *Heart Failure/surgery
+MH  - Heart Transplantation
+MH  - Male
+MH  - Middle Aged
+MH  - Female
+MH  - Adult
+MH  - Ventricular Function, Left
 OTO - NOTNLM
 OT  - cardiac recovery
 OT  - durable left ventricular assist device
@@ -64,12 +79,15 @@ OT  - heart failure
 OT  - mechanical circulatory support
 COIS- Disclosure: The authors have no conflicts of interest to report.
 EDAT- 2026/08/05 06:42
-MHDA- 2026/08/05 06:42
+MHDA- 2026/11/30 11:32
 CRDT- 2026/08/05 00:31
-PHST- 2026/08/05 06:42 [medline]
+PHST- 2025/08/12 00:00 [received]
+PHST- 2026/02/12 00:00 [accepted]
+PHST- 2026/11/30 11:32 [medline]
 PHST- 2026/08/05 06:42 [pubmed]
 PHST- 2026/08/05 00:31 [entrez]
 AID - 00002480-990000000-01034 [pii]
 AID - 10.1097/MAT.0000000000002689 [doi]
-PST - aheadofprint
-SO  - ASAIO J. 2026 Aug 5. doi: 10.1097/MAT.0000000000002689.
+PST - ppublish
+SO  - ASAIO J. 2026 Dec 1;72(12):e424-e429. doi: 10.1097/MAT.0000000000002689. Epub 
+      2026 Aug 5.

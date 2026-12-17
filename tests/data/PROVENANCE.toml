@@ -210,14 +210,14 @@ file = "openalex_repository_venue_journal_elsewhere.json"
 source = "openalex"
 id = "A note on confidence intervals and bands for the survival function based on transformations"
 url = "https://api.openalex.org/works?filter=title.search:A%20note%20on%20confidence%20intervals%20and%20bands%20for%20the%20survival%20function%20based%20on%20transformations&per_page=5"
-fetched = 2026-11-26
+fetched = 2026-12-17
 
 [[fixture]]
 file = "openalex_repository_venue_only.json"
 source = "openalex"
 id = "The behavior of maximum likelihood estimates under nonstandard conditions"
 url = "https://api.openalex.org/works?filter=title.search:The%20behavior%20of%20maximum%20likelihood%20estimates%20under%20nonstandard%20conditions&per_page=5"
-fetched = 2026-11-26
+fetched = 2026-12-17
 
 [[fixture]]
 file = "openlibrary_by_statement_second_author.json"
@@ -267,7 +267,7 @@ file = "names_crossref_compound_surname_split_into_given.json"
 source = "crossref"
 id = "10.5705/ss.202015.0116"
 url = "https://api.crossref.org/works/10.5705%2Fss.202015.0116"
-fetched = 2026-11-26
+fetched = 2026-12-17
 
 [[fixture]]
 file = "names_crossref_conjunction_in_given_name.json"
@@ -442,7 +442,7 @@ file = "pubmed_qualifier_inner_colon.txt"
 source = "pubmed"
 id = "42552576"
 url = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=42552576&rettype=medline&retmode=text"
-fetched = 2026-08-10
+fetched = 2026-12-17
 
 [[fixture]]
 file = "pubmed_qualifier_leading_article.txt"
