@@ -289,6 +289,34 @@ class TestWhomTheClientTrusts:
 
         assert _client(cache).get_json(_URL) == _PAYLOAD
 
+    @pytest.mark.parametrize(
+        "failure",
+        [
+            pytest.param(PermissionError(1, "Operation not permitted"), id="unreadable"),
+            pytest.param(ssl.SSLError("no certificate or crl found"), id="not-a-certificate-list"),
+        ],
+    )
+    def test_an_unreadable_certificate_list_is_not_an_outage(
+        self, monkeypatch: pytest.MonkeyPatch, sleeps: list[float], failure: OSError
+    ) -> None:
+        """A local fault is neither retried nor reported as the registry's.
+
+        ``Transient`` becomes ``UNCHECKED``, which never fails a run, so a
+        machine that can contact nobody would report every bibliography clean.
+        """
+
+        def create_default_context(*, cafile: str | None = None) -> ssl.SSLContext:
+            raise failure
+
+        monkeypatch.setattr(http_module.ssl, "create_default_context", create_default_context)
+        monkeypatch.setattr(http_module.certifi, "where", lambda: "/certifi/cacert.pem")
+
+        with pytest.raises(OSError, match=r"/certifi/cacert\.pem.*no registry") as caught:
+            _client().get_json(_URL)
+
+        assert not isinstance(caught.value, Transient)
+        assert sleeps == []
+
     def test_certifi_s_list_carries_the_authority_behind_zbmath(self) -> None:
         names = {
             dict(pair[0] for pair in cert["subject"]).get("commonName")

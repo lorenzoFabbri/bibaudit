@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 A change to what the tool *reports* is a user-visible change even when no signature moved, so verdict and wording changes are listed here alongside API ones. That is the point of the file: somebody deciding whether to re-run an audit needs to know whether the answer could differ.
 
+## [Unreleased]
+
+A certificate list that cannot be read stops the run with exit `2` and a message naming the file. The list ships in the `certifi` package, and every lookup needs it. The failure counted as a registry outage, so each lookup was attempted five times and the run then reported every reference `UNCHECKED`, printed `PASS` and exited 0.
+
 ## [0.1.4] - 2026-11-27
 
 Five verdict changes, each withdrawing a failure that a registry's own thin or malformed record caused on a correct entry. One of them adds a source, zbMATH Open, which is asked only for a byline.

@@ -371,8 +371,19 @@ def _tls_context() -> ssl.SSLContext:
     HARICA TLS ECC Root CA 2021, which vouches for api.zbmath.org. One list for
     every user keeps which registries answered a property of the run, not of
     the computer it ran on.
+
+    A list that cannot be read raises an ``OSError`` naming the file. The bare
+    ``PermissionError`` or ``SSLError`` says neither which file failed nor that
+    every lookup of the run depends on it.
     """
-    return ssl.create_default_context(cafile=certifi.where())
+    cafile = certifi.where()
+    try:
+        return ssl.create_default_context(cafile=cafile)
+    except OSError as exc:
+        raise OSError(
+            f"cannot read the certificate list {cafile}, so no registry can be "
+            f"contacted: {exc}"
+        ) from exc
 
 
 def _default_user_agent(mailto: str | None) -> str:
@@ -475,13 +486,21 @@ class Client:
         Returns the response body, or ``None`` for a confirmed HTTP 404.
         Raises :class:`Transient` once the retry budget is exhausted by
         anything else (timeout, connection failure, 429, 5xx, or any other
-        non-2xx status this client does not treat as a confirmed absence).
+        non-2xx status this client does not treat as a confirmed absence), and
+        a plain ``OSError`` when the certificate list cannot be read.
         """
         if not url.lower().startswith(("http://", "https://")):
             # Not a network condition — a caller passing e.g. a bare DOI or a
             # file:// URI is a programming error, so it fails immediately
             # rather than burning the retry budget or reading local files.
             raise ValueError(f"unsupported URL scheme: {url!r}")
+
+        # Outside the retry loop, whose ``except OSError`` reads every failure as
+        # the registry's. A certificate list this machine cannot read is a local
+        # fault: no retry mends it, and calling it an outage would report a
+        # whole bibliography ``UNCHECKED`` with nothing naming the cause.
+        if self._tls is None:
+            self._tls = _tls_context()
 
         host = urllib.parse.urlparse(url).netloc.lower()
         last_error: Exception | None = None
@@ -492,8 +511,6 @@ class Client:
             retry_after: float | None = None
             try:
                 request = urllib.request.Request(url, headers=headers, method="GET")
-                if self._tls is None:
-                    self._tls = _tls_context()
                 with urllib.request.urlopen(
                     request, timeout=self._timeout, context=self._tls
                 ) as response:

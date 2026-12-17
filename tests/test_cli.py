@@ -757,6 +757,23 @@ class TestUsageErrors:
         assert err.startswith("bibaudit:")
         assert "report.txt" in err
 
+    def test_an_unreadable_certificate_list_exits_two(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, bib: Path,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """The real clients, on a machine where none of them can connect.
+
+        Exit 0 here would be a clean result from a run that could not have
+        asked anybody anything.
+        """
+        missing = tmp_path / "cacert.pem"
+        monkeypatch.setattr("bibaudit.registries.http.certifi.where", lambda: str(missing))
+        assert main(check(tmp_path, str(bib))) == 2
+        captured = capsys.readouterr()
+        assert captured.err.startswith("bibaudit:")
+        assert str(missing) in captured.err
+        assert "PASS" not in captured.out
+
     def test_a_suppression_without_a_reason_exits_two(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, bib: Path,
         capsys: pytest.CaptureFixture[str],
