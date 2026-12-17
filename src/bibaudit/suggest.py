@@ -47,14 +47,14 @@ from dataclasses import dataclass
 
 import bibtexparser
 
+from .adapters.bibtex import entry_kind
 from .model import Result
-from .normalize import normalize_kind
 
 __all__ = ["Suggestion", "SuggestionOutcome", "build_suggestion", "write_suggestions"]
 
 #: Internal (compare.CHECKED_FIELDS) name -> BibTeX field name, for the
 #: fields that map one-to-one regardless of entry type. "container" is not
-#: here: it needs the entry's kind to pick "journal" vs "booktitle", so
+#: here: the field depends on the entry's type, so
 #: _bibtex_field_name handles it separately. "authors" is deliberately
 #: absent — see the module docstring.
 _FIELD_TO_BIBTEX = {
@@ -70,17 +70,26 @@ _FIELD_TO_BIBTEX = {
 }
 
 
-def _bibtex_field_name(field_name: str, ref_kind: str) -> str | None:
+#: Internal kind -> the field an entry of that kind keeps its container in.
+#: ``journal`` rather than BibLaTeX's ``journaltitle``: BibTeX reads only the
+#: first, and BibLaTeX defines it as an alias of the second. A kind not listed
+#: has no field for a container, so nothing is proposed for it.
+_CONTAINER_FIELDS = {"article": "journal", "chapter": "booktitle", "book": "series"}
+
+#: Conference papers are kind ``article`` and take ``booktitle``, not ``journal``.
+_PROCEEDINGS_PAPERS = frozenset({"inproceedings", "conference"})
+
+
+def _bibtex_field_name(field_name: str, entry_type: str) -> str | None:
     """The BibTeX field *field_name* (a compare.py field) should fill, or ``None``."""
     if field_name == "container":
-        # Mirrors adapters.bibtex._entry_to_reference's own read: "journal"
-        # for an article, "booktitle" for a chapter. An entry has at most
-        # one of the two, never both, so this is not a judgement call.
-        return "booktitle" if ref_kind == "chapter" else "journal"
+        if entry_type in _PROCEEDINGS_PAPERS:
+            return "booktitle"
+        return _CONTAINER_FIELDS.get(entry_kind(entry_type))
     return _FIELD_TO_BIBTEX.get(field_name)
 
 
-def _suggested_fields(result: Result) -> dict[str, tuple[str, str]]:
+def _suggested_fields(result: Result, entry_type: str) -> dict[str, tuple[str, str]]:
     """BibTeX field name -> (value, registry) to fill, for one Result.
 
     Reads only ``result.issues`` — suppressed and registry-artifact
@@ -91,7 +100,7 @@ def _suggested_fields(result: Result) -> dict[str, tuple[str, str]]:
     fields: dict[str, tuple[str, str]] = {}
     for issue in result.issues:
         if issue.kind == "missing" and issue.field != "authors":
-            bibtex_field = _bibtex_field_name(issue.field, result.ref.kind)
+            bibtex_field = _bibtex_field_name(issue.field, entry_type)
             if bibtex_field is not None and issue.registry:
                 fields[bibtex_field] = (issue.registry, issue.source)
         elif issue.kind == "proposed" and issue.field == "doi" and issue.registry:
@@ -159,7 +168,7 @@ class _EntrySpan:
 
     offset: int
     raw: str
-    kind: str
+    entry_type: str
 
 
 def _entry_spans(path: pathlib.Path, text: str) -> dict[str, _EntrySpan]:
@@ -202,7 +211,7 @@ def _entry_spans(path: pathlib.Path, text: str) -> dict[str, _EntrySpan]:
         offset = line_starts[entry.start_line] + (len(line) - len(line.lstrip()))
         if text[offset : offset + len(raw)] != raw:
             continue
-        spans[entry.key] = _EntrySpan(offset=offset, raw=raw, kind=normalize_kind(entry.entry_type))
+        spans[entry.key] = _EntrySpan(offset=offset, raw=raw, entry_type=entry.entry_type)
     return spans
 
 
@@ -277,7 +286,7 @@ def build_suggestion(bib_path: pathlib.Path, results: Sequence[Result]) -> Sugge
         span = spans.get(result.ref.key)
         if span is None:
             continue
-        suggested = _suggested_fields(result)
+        suggested = _suggested_fields(result, span.entry_type)
         if not suggested:
             continue
         per_entry[result.ref.key] = {name: value for name, (value, _source) in suggested.items()}

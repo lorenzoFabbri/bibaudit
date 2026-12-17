@@ -14,6 +14,8 @@ In any `.bib` file, a book's `series` is now compared with the series the regist
 
 From Zotero, bibaudit now reads the proceedings title of a conference paper, the title of the encyclopedia or dictionary an entry appeared in, and the series of a book. Zotero stores each in a field of its own, and bibaudit read only the journal and book-title fields, so it reported the others as missing.
 
+`--suggest` writes a missing container to the field that the entry's type uses: `booktitle` for a conference paper and `series` for a book. It wrote `journal` for both. It proposes no container for a type that has no field for one, such as `@misc`.
+
 When bibaudit cannot read its list of certificate authorities, it stops with exit code 2 and names the file. Every lookup needs that list, which the `certifi` package installs. bibaudit used to treat the failure as a registry outage: it tried each lookup five times, reported every reference `UNCHECKED`, printed `PASS` and exited 0.
 
 ## [0.1.4] - 2026-11-27

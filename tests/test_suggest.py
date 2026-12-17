@@ -114,6 +114,32 @@ class TestFillsOnlyTrueGaps:
         assert "pages = {100-110}" in suggestion.new_text
         assert "publisher = {Test Publisher}" in suggestion.new_text
 
+    @pytest.mark.parametrize(
+        ("entry_type", "field"),
+        [
+            ("article", "journal"),
+            ("inproceedings", "booktitle"),
+            ("conference", "booktitle"),
+            ("incollection", "booktitle"),
+            ("inreference", "booktitle"),
+            ("book", "series"),
+            ("misc", None),
+        ],
+    )
+    def test_the_container_goes_where_the_entry_type_keeps_it(
+        self, tmp_path: pathlib.Path, entry_type: str, field: str | None
+    ) -> None:
+        bib = _write_bib(
+            tmp_path, "smith.bib", _SMITH_BIB.replace("@article{smith", f"@{entry_type}{{smith")
+        )
+        suggestion = build_suggestion(bib, [_smith_result()])
+        assert suggestion is not None
+        added = [
+            line.lstrip("+ ") for line in suggestion.diff_text.splitlines()
+            if "Journal of Testing" in line
+        ]
+        assert added == ([f"{field} = {{Journal of Testing}},"] if field else [])
+
     def test_untouched_entry_is_byte_identical(self, tmp_path: pathlib.Path) -> None:
         # jones2019 gets no suggestion in this scenario (see below); its own
         # source text must survive in the suggested file unchanged.
