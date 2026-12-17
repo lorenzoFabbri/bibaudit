@@ -1851,6 +1851,38 @@ class TestTruncatedByline:
         assert not authors[1].collective
 
 
+class TestWhereEachItemTypeKeepsItsContainer:
+    """Zotero's schema names the field differently on each item type."""
+
+    CASES = (
+        ("conferencePaper", "proceedingsTitle", True),
+        ("encyclopediaArticle", "encyclopediaTitle", True),
+        ("dictionaryEntry", "dictionaryTitle", True),
+        ("book", "series", True),
+        # On an article or a chapter the series is not what it appeared in.
+        ("journalArticle", "series", False),
+        ("bookSection", "series", False),
+    )
+
+    @pytest.mark.parametrize(("item_type", "field", "read"), CASES)
+    def test_both_zotero_shaped_readers(
+        self, tmp_path: pathlib.Path, item_type: str, field: str, read: bool
+    ) -> None:
+        path = tmp_path / "items.json"
+        path.write_text(json.dumps([{"key": "K", "itemType": item_type, field: "Held Here"}]))
+        row = zotero._build_reference_from_row("K", item_type, {field: "Held Here"}, [])
+        expected = "Held Here" if read else None
+        assert [read_zotero(path)[0].container, row.container] == [expected, expected]
+
+    def test_a_csl_book_s_series(self, tmp_path: pathlib.Path) -> None:
+        path = tmp_path / "csl.json"
+        path.write_text(json.dumps([
+            {"id": "a", "type": "book", "collection-title": "Held Here"},
+            {"id": "b", "type": "chapter", "collection-title": "Held Here"},
+        ]))
+        assert [ref.container for ref in read_csl_json(path)] == ["Held Here", None]
+
+
 class TestJsonDispatch:
     """``zotero_native_items.json`` is a library, not a registry response —
     but the two works in it are real and their fields are their own.

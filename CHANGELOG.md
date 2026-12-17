@@ -12,6 +12,8 @@ The new rules follow the biblatex manual. The journal is read from `journaltitle
 
 In any `.bib` file, a book's `series` is now compared with the series the registry holds. It was ignored, so a book that named its series was reported as missing it.
 
+From Zotero, bibaudit now reads the proceedings title of a conference paper, the title of the encyclopedia or dictionary an entry appeared in, and the series of a book. Zotero stores each in a field of its own, and bibaudit read only the journal and book-title fields, so it reported the others as missing.
+
 When bibaudit cannot read its list of certificate authorities, it stops with exit code 2 and names the file. Every lookup needs that list, which the `certifi` package installs. bibaudit used to treat the failure as a registry outage: it tried each lookup five times, reported every reference `UNCHECKED`, printed `PASS` and exited 0.
 
 ## [0.1.4] - 2026-11-27

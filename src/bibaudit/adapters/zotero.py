@@ -40,6 +40,7 @@ import urllib.parse
 import urllib.request
 import warnings
 from collections import defaultdict
+from collections.abc import Mapping
 from typing import Any
 
 from ..model import Name, Reference
@@ -273,6 +274,19 @@ def _json_creator_to_name(creator: dict[str, Any]) -> Name:
     return Name(family=clean(creator.get("lastName", "")), given=clean(creator.get("firstName", "")))
 
 
+#: Zotero's field for the work an item appeared in. The schema gives each item
+#: type its own name for it, all derived from ``publicationTitle``.
+_CONTAINER_FIELDS = (
+    "publicationTitle", "bookTitle", "proceedingsTitle", "encyclopediaTitle", "dictionaryTitle",
+)
+
+
+def _container(fields: Mapping[str, Any], kind: str) -> str | None:
+    """The journal or book an item appeared in, or the series a book did."""
+    names = (*_CONTAINER_FIELDS, "series") if kind == "book" else _CONTAINER_FIELDS
+    return next((clean(fields[name]) for name in names if fields.get(name)), None)
+
+
 def _extra_pmid(extra: object) -> str | None:
     """The PMID out of a Zotero item's ``Extra`` field, if it holds one.
 
@@ -302,7 +316,7 @@ def _zotero_json_item_to_reference(data: dict[str, Any]) -> Reference:
     type_name = str(data.get("itemType") or "")
     creators = list(data.get("creators") or [])
     author_creators, role = _select_creator_role(creators)
-    container = data.get("publicationTitle") or data.get("bookTitle")
+    kind = normalize_kind(type_name)
 
     raw: dict[str, Any] = {"itemType": type_name, "key": item_key, "fields": data, "creators": creators}
     if role:
@@ -311,7 +325,7 @@ def _zotero_json_item_to_reference(data: dict[str, Any]) -> Reference:
     return Reference(
         key=item_key or "unknown",
         locator=f"zotero:{item_key}" if item_key else "zotero:unknown",
-        kind=normalize_kind(type_name),
+        kind=kind,
         doi=normalize_doi(data["DOI"]) if data.get("DOI") else None,
         pmid=_extra_pmid(data.get("extra")),
         isbn=clean(data["ISBN"]) if data.get("ISBN") else None,
@@ -319,7 +333,7 @@ def _zotero_json_item_to_reference(data: dict[str, Any]) -> Reference:
         title=clean(data["title"]) if data.get("title") else None,
         authors=[_json_creator_to_name(c) for c in author_creators],
         year=parse_year(data["date"]) if data.get("date") else None,
-        container=clean(container) if container else None,
+        container=_container(data, kind),
         volume=clean(data["volume"]) if data.get("volume") else None,
         issue=clean(data["issue"]) if data.get("issue") else None,
         pages=clean(data["pages"]) if data.get("pages") else None,
@@ -390,6 +404,11 @@ def _csl_pmid(item: dict[str, Any]) -> str | None:
 def _csl_item_to_reference(item: dict[str, Any]) -> Reference:
     item_id = str(item.get("id") or "") or "unknown"
     type_name = str(item.get("type") or "")
+    kind = normalize_kind(type_name)
+    # CSL's "collection-title" is the series a book belongs to.
+    container = item.get("container-title") or (
+        item.get("collection-title") if kind == "book" else None
+    )
     author_creators, role = _select_csl_creators(item)
     raw: dict[str, Any] = {"itemType": type_name, "key": item_id, "fields": item}
     if role:
@@ -398,7 +417,7 @@ def _csl_item_to_reference(item: dict[str, Any]) -> Reference:
     return Reference(
         key=item_id,
         locator=f"zotero:{item_id}",
-        kind=normalize_kind(type_name),
+        kind=kind,
         doi=normalize_doi(item["DOI"]) if item.get("DOI") else None,
         pmid=_csl_pmid(item),
         isbn=clean(item["ISBN"]) if item.get("ISBN") else None,
@@ -406,7 +425,7 @@ def _csl_item_to_reference(item: dict[str, Any]) -> Reference:
         title=clean(item["title"]) if item.get("title") else None,
         authors=[_csl_creator_to_name(c) for c in author_creators],
         year=_csl_year(item.get("issued")),
-        container=clean(item["container-title"]) if item.get("container-title") else None,
+        container=clean(container) if container else None,
         volume=clean(item["volume"]) if item.get("volume") else None,
         issue=clean(item["issue"]) if item.get("issue") else None,
         pages=clean(item["page"]) if item.get("page") else None,
@@ -666,7 +685,7 @@ def _build_reference_from_row(
         author_rows = [c for c in creators if c["creatorType"] == "editor"]
         role = "editor" if author_rows else ""
 
-    container = fields.get("publicationTitle") or fields.get("bookTitle")
+    kind = normalize_kind(type_name)
     raw: dict[str, Any] = {
         "itemType": type_name,
         "key": item_key,
@@ -679,7 +698,7 @@ def _build_reference_from_row(
     return Reference(
         key=item_key,
         locator=f"zotero:{item_key}",
-        kind=normalize_kind(type_name),
+        kind=kind,
         doi=normalize_doi(fields["DOI"]) if fields.get("DOI") else None,
         pmid=_extra_pmid(fields.get("extra")),
         isbn=clean(fields["ISBN"]) if fields.get("ISBN") else None,
@@ -687,7 +706,7 @@ def _build_reference_from_row(
         title=clean(fields["title"]) if fields.get("title") else None,
         authors=[_sqlite_creator_to_name(c) for c in author_rows],
         year=parse_year(fields["date"]) if fields.get("date") else None,
-        container=clean(container) if container else None,
+        container=_container(fields, kind),
         volume=clean(fields["volume"]) if fields.get("volume") else None,
         issue=clean(fields["issue"]) if fields.get("issue") else None,
         pages=clean(fields["pages"]) if fields.get("pages") else None,
