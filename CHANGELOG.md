@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 A change to what the tool *reports* is a user-visible change even when no signature moved, so verdict and wording changes are listed here alongside API ones. That is the point of the file: somebody deciding whether to re-run an audit needs to know whether the answer could differ.
 
-## [Unreleased]
+## [0.1.5] - 2026-12-17
 
 bibaudit reads BibLaTeX, the format Better BibTeX exports from Zotero. It knew only BibTeX's field names, so it reported the journal of nearly every article in such a file as `container/missing` and never compared it. Over three BibLaTeX bibliographies with 268 entries, `container/missing` falls from 245 entries to none, and no journal is reported as a mismatch (measured 2026-12-17). An entry with a wrong journal was `INCOMPLETE` and now fails as `FIELD-MISMATCH`.
 
@@ -208,6 +208,7 @@ Nothing here relaxes a check to make a report quieter: every suppression added i
 - **`--suggest` proposed nothing for an entry that does not start in column 1.** An entry's source span was located at the start of its first line while bibtexparser's `raw` starts at the `@`, so any leading whitespace failed the verbatim check and the entry was dropped from the span map without a word. A file exported with every entry indented got an empty suggestion, and one entry moved by hand got a suggestion missing exactly that entry. The fields added to an indented entry now also keep the file's own indentation, and its closing brace keeps its own.
 - **A bibliography reached both from the command line and from a document's front matter was read twice.** Discovery resolves the paths it finds while the command line keeps what was typed, so the two compared unequal and every entry was collected twice. `_deduplicate` collapses on the identifier, so entries carrying a DOI survived it and the rest did not: the summary over-counted an arbitrary part of the file. Inputs are now compared as resolved paths, which also covers `bibaudit check notes/ notes/references.bib` and a `--bibliography` repeating a file already named.
 
+[0.1.5]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.5
 [0.1.4]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.4
 [0.1.3]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.3
 [0.1.2]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.2
