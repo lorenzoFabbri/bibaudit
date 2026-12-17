@@ -33,6 +33,7 @@ __all__ = [
     "first_page",
     "fold",
     "is_article_number",
+    "join_title",
     "normalize_doi",
     "normalize_kind",
     "normalize_pmid",
@@ -464,6 +465,23 @@ def similarity(left: object, right: object) -> float:
     if a == b:
         return 1.0
     return SequenceMatcher(None, a, b).ratio()
+
+
+def join_title(title: object, subtitle: object) -> str | None:
+    """One title from a source that keeps the subtitle in a field of its own.
+
+    Crossref, Open Library and BibLaTeX all do, and the three have to be joined
+    by one rule or an entry and the record it cites state one title two ways.
+    A subtitle already inside the title is not added again: some publishers
+    deposit the full "Title: Subtitle" string *and* repeat the subtitle, and
+    folding both sides finds the repeat whatever its case or punctuation.
+    """
+    main, sub = clean(title), clean(subtitle)
+    if not main or not sub:
+        return main or sub or None
+    if fold(sub) in fold(main):
+        return main
+    return f"{main}: {sub}"
 
 
 def normalize_doi(value: object) -> str:

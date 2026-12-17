@@ -21,6 +21,7 @@ import pytest
 
 from bibaudit.adapters.bibtex import duplicate_report, entry_locator, parse_bibtex, read_bibtex
 from bibaudit.model import Reference
+from bibaudit.normalize import normalize_kind
 
 _FIXTURE = pathlib.Path(__file__).parent / "data" / "sample.bib"
 
@@ -161,6 +162,116 @@ class TestPmidExtraction:
         that says "this bibliography does not record one".
         """
         assert [r.pmid for r in refs] == [None] * len(refs)
+
+
+class TestBibLaTeXSpellings:
+    """BibLaTeX renames fields BibTeX already has and splits two others in half.
+
+    Better BibTeX writes BibLaTeX, so a reader that knows only BibTeX's names
+    reports the journal of nearly every article in such a file as missing.
+    """
+
+    @staticmethod
+    def _read(tmp_path: pathlib.Path, *lines: str, kind: str = "article") -> Reference:
+        path = tmp_path / "biblatex.bib"
+        body = "\n".join(f"  {line}," for line in lines)
+        path.write_text(f"@{kind}{{key2020,\n{body}\n}}\n", encoding="utf-8")
+        return read_bibtex(path)[0]
+
+    def test_journaltitle_is_the_container(self, tmp_path: pathlib.Path) -> None:
+        assert self._read(tmp_path, "journaltitle = {Epidemiology}").container == "Epidemiology"
+
+    def test_journaltitle_wins_over_its_alias(self, tmp_path: pathlib.Path) -> None:
+        ref = self._read(tmp_path, "journal = {Epidemiol.}", "journaltitle = {Epidemiology}")
+        assert ref.container == "Epidemiology"
+
+    def test_a_blank_journaltitle_falls_through(self, tmp_path: pathlib.Path) -> None:
+        ref = self._read(tmp_path, "journaltitle = {{ }}", "journal = {Epidemiology}")
+        assert ref.container == "Epidemiology"
+
+    def test_a_newspaper_section_is_not_part_of_the_journal(self, tmp_path: pathlib.Path) -> None:
+        """Better BibTeX writes a newspaper's section into ``journalsubtitle``."""
+        ref = self._read(tmp_path, "journaltitle = {The Guardian}", "journalsubtitle = {Science}")
+        assert ref.container == "The Guardian"
+
+    def test_booksubtitle_completes_the_book_title(self, tmp_path: pathlib.Path) -> None:
+        ref = self._read(
+            tmp_path, "booktitle = {AIDS Epidemiology}", "booksubtitle = {Methodological Issues}",
+            kind="incollection",
+        )
+        assert ref.container == "AIDS Epidemiology: Methodological Issues"
+
+    def test_subtitle_completes_the_title(self, tmp_path: pathlib.Path) -> None:
+        ref = self._read(tmp_path, "title = {Causal Inference}", "subtitle = {What If}")
+        assert ref.title == "Causal Inference: What If"
+
+    def test_eid_is_an_article_s_number(self, tmp_path: pathlib.Path) -> None:
+        assert self._read(tmp_path, "eid = {e1001234}").pages == "e1001234"
+
+    def test_eid_is_a_chapter_s_number(self, tmp_path: pathlib.Path) -> None:
+        assert self._read(tmp_path, "eid = {12}", kind="incollection").pages == "12"
+
+    def test_pages_win_over_eid(self, tmp_path: pathlib.Path) -> None:
+        assert self._read(tmp_path, "eid = {2}", "pages = {130--139}").pages == "130--139"
+
+    def test_a_report_s_document_number_is_not_a_page(self, tmp_path: pathlib.Path) -> None:
+        """ICH guidelines are exported with ``eid = {E9(R1)}``."""
+        assert self._read(tmp_path, "eid = {E9(R1)}", kind="report").pages is None
+
+    @pytest.mark.parametrize("issue", ["suppl 3", "Supplement_3", "S1", "3 Pt 1", "1-2", "4es"])
+    def test_a_numbered_issue_is_read(self, tmp_path: pathlib.Path, issue: str) -> None:
+        assert self._read(tmp_path, f"issue = {{{issue}}}").issue == issue
+
+    def test_number_wins_over_issue(self, tmp_path: pathlib.Path) -> None:
+        assert self._read(tmp_path, "issue = {suppl 3}", "number = {4}").issue == "4"
+
+    @pytest.mark.parametrize("issue", ["Spring", "Spring 2010", "June 5", "ja"])
+    def test_a_designation_is_not_a_number(self, tmp_path: pathlib.Path, issue: str) -> None:
+        """"Spring 2010" and a registry's "2" can be the same issue."""
+        assert self._read(tmp_path, f"issue = {{{issue}}}").issue is None
+
+    def test_a_book_s_series_is_its_container(self, tmp_path: pathlib.Path) -> None:
+        series = "series = {Statistics for Biology and Health}"
+        assert self._read(tmp_path, series, kind="book").container == (
+            "Statistics for Biology and Health"
+        )
+        assert self._read(tmp_path, series).container is None
+
+    @pytest.mark.parametrize(
+        ("entry_type", "expected"),
+        [
+            ("collection", "book"), ("mvbook", "book"), ("mvcollection", "book"),
+            ("proceedings", "book"), ("mvproceedings", "book"), ("reference", "book"),
+            ("mvreference", "book"), ("bookinbook", "chapter"), ("suppbook", "chapter"),
+            ("suppcollection", "chapter"), ("inreference", "chapter"),
+            ("suppperiodical", "article"), ("review", "article"), ("www", "webpage"), ("Collection", "book"),
+            ("inproceedings", "article"), ("online", "webpage"), ("software", "other"),
+        ],
+    )
+    def test_entry_types(self, tmp_path: pathlib.Path, entry_type: str, expected: str) -> None:
+        """A ``@collection`` read as ``other`` is never looked up as a book."""
+        assert self._read(tmp_path, "title = {T}", kind=entry_type).kind == expected
+
+    @pytest.mark.parametrize(
+        ("entry_type", "line", "expected"),
+        [
+            ("online", "pubstate = {prepublished}", "preprint"),
+            ("online", "pubstate = {inpress}", "webpage"),
+            ("online", "eprinttype = {arXiv}", "preprint"),
+            ("online", "archiveprefix = {arXiv}", "preprint"),
+            ("online", "eprinttype = {jstor}", "webpage"),
+            ("article", "pubstate = {prepublished}", "article"),
+        ],
+    )
+    def test_an_online_entry_marked_as_a_preprint_is_one(
+        self, tmp_path: pathlib.Path, entry_type: str, line: str, expected: str
+    ) -> None:
+        assert self._read(tmp_path, line, kind=entry_type).kind == expected
+
+    @pytest.mark.parametrize("registry_type", ["Collection", "proceedings"])
+    def test_a_registry_s_use_of_the_same_word_is_left_alone(self, registry_type: str) -> None:
+        """DataCite's ``Collection`` is a set of datasets, not an edited book."""
+        assert normalize_kind(registry_type) == "other"
 
 
 class TestCreators:

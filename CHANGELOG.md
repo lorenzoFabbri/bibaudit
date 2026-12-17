@@ -6,7 +6,13 @@ A change to what the tool *reports* is a user-visible change even when no signat
 
 ## [Unreleased]
 
-A certificate list that cannot be read stops the run with exit `2` and a message naming the file. The list ships in the `certifi` package, and every lookup needs it. The failure counted as a registry outage, so each lookup was attempted five times and the run then reported every reference `UNCHECKED`, printed `PASS` and exited 0.
+bibaudit reads BibLaTeX, the format Better BibTeX exports from Zotero. It knew only BibTeX's field names, so it reported the journal of nearly every article in such a file as `container/missing` and never compared it. Over three BibLaTeX bibliographies with 268 entries, `container/missing` falls from 245 entries to none, and no journal is reported as a mismatch (measured 2026-12-17). An entry with a wrong journal was `INCOMPLETE` and now fails as `FIELD-MISMATCH`.
+
+The new rules follow the biblatex manual. The journal is read from `journaltitle`, the rest of a title from `subtitle` and `booksubtitle`, an article number from `eid`, and a numbered issue such as `suppl 3` from `issue`. BibLaTeX's own entry types, such as `@collection` and `@inreference`, are checked as books, chapters or articles. An `@online` entry that says it is a preprint, with `pubstate = {prepublished}` or `eprinttype = {arXiv}`, no longer gets a `kind/incompatible` warning when its DOI resolves to one. [Inputs](docs/inputs.md) lists every field and type.
+
+In any `.bib` file, a book's `series` is now compared with the series the registry holds. It was ignored, so a book that named its series was reported as missing it.
+
+When bibaudit cannot read its list of certificate authorities, it stops with exit code 2 and names the file. Every lookup needs that list, which the `certifi` package installs. bibaudit used to treat the failure as a registry outage: it tried each lookup five times, reported every reference `UNCHECKED`, printed `PASS` and exited 0.
 
 ## [0.1.4] - 2026-11-27
 

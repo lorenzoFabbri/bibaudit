@@ -53,7 +53,7 @@ from typing import Any
 
 from ..model import Name, Record, Reference
 from ..names import parse_name
-from ..normalize import clean, fold, parse_year
+from ..normalize import clean, join_title, parse_year
 from .http import Client
 
 __all__ = ["OpenLibrary", "normalize_isbn13"]
@@ -191,25 +191,6 @@ def _dedupe_normalized(isbns: Sequence[str]) -> list[str]:
     return out
 
 
-def _title(entry: Mapping[str, Any]) -> str | None:
-    """Join Open Library's ``title``/``subtitle`` strings into one title.
-
-    Mirrors :func:`bibaudit.registries.crossref._title`'s join rule so the two
-    registries state a chapter or book's title the same way: if the subtitle
-    is already folded into the title (some catalogue entries duplicate it),
-    the title alone is kept rather than doubling it.
-    """
-    title = clean(entry.get("title"))
-    subtitle = clean(entry.get("subtitle"))
-    if not subtitle:
-        return title or None
-    if not title:
-        return subtitle
-    if fold(subtitle) in fold(title):
-        return title
-    return f"{title}: {subtitle}"
-
-
 def _authors(entry: Mapping[str, Any]) -> list[Name]:
     """Open Library's ``authors`` array (``[{"name": "Firstname Lastname"}]``).
 
@@ -291,7 +272,7 @@ def _record_from_book(entry: Mapping[str, Any]) -> Record:
     """Build one :class:`Record` from one ``jscmd=data`` book object."""
     return Record(
         source="openlibrary",
-        title=_title(entry),
+        title=join_title(entry.get("title"), entry.get("subtitle")),
         authors=_authors(entry),
         years=_years(entry),
         publisher=_publisher(entry),
@@ -325,11 +306,6 @@ def _record_from_search_doc(doc: Mapping[str, Any]) -> Record:
     ``fields=`` parameter a change to the request rather than to this parser,
     and because reading an absent key costs nothing.
     """
-    title = clean(doc.get("title"))
-    subtitle = clean(doc.get("subtitle"))
-    if title and subtitle and fold(subtitle) not in fold(title):
-        title = f"{title}: {subtitle}"
-
     author_names = doc.get("author_name")
     authors = (
         [parse_name(clean(name)) for name in author_names if clean(name)]
@@ -354,7 +330,7 @@ def _record_from_search_doc(doc: Mapping[str, Any]) -> Record:
 
     return Record(
         source="openlibrary",
-        title=title or None,
+        title=join_title(doc.get("title"), doc.get("subtitle")),
         authors=authors,
         years=years,
         publisher=publisher,

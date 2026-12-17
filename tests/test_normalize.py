@@ -21,6 +21,7 @@ from bibaudit.normalize import (
     first_page,
     fold,
     is_article_number,
+    join_title,
     normalize_doi,
     normalize_kind,
     parse_year,
@@ -400,6 +401,24 @@ class TestALatinLookalikeFromAnotherScript:
         assert fold("TNF-α levels") == "tnf levels"
         assert fold("IFN-γ release") == "ifn release"
         assert fold("NF-κB signalling") == "nf b signalling"
+
+
+class TestJoinTitle:
+    @pytest.mark.parametrize(
+        ("title", "subtitle", "expected"),
+        [
+            ("Causal Inference", "What If", "Causal Inference: What If"),
+            ("Causal Inference", None, "Causal Inference"),
+            (None, "What If", "What If"),
+            ("{ }", "", None),
+            # A publisher that deposits the full string and repeats the half.
+            ("Causal Inference: What If", "WHAT IF.", "Causal Inference: What If"),
+        ],
+    )
+    def test_the_two_halves_make_one_title(
+        self, title: str | None, subtitle: str | None, expected: str | None
+    ) -> None:
+        assert join_title(title, subtitle) == expected
 
 
 class TestSimilarity:

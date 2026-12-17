@@ -430,6 +430,47 @@ class TestExitCodes:
         assert "FIELD-MISMATCH" in out
         assert "48" in out and "47" in out
 
+    #: ``BIB_MAIN`` as Better BibTeX exports it to BibLaTeX, the title split
+    #: the way a hand-written BibLaTeX file splits one.
+    BIBLATEX = (
+        BIB_MAIN.replace("journal = ", "journaltitle = ")
+        .replace("year    = {2018}", "date = {2018-04-01}")
+        .replace(
+            "pancreatic cancer associated", "pancreatic cancer},\n  subtitle = {associated"
+        )
+    )
+
+    @pytest.mark.parametrize(
+        ("written", "code", "verdict"),
+        [
+            pytest.param("International Journal of Epidemiology", 0, "OK", id="right"),
+            pytest.param("Journal of Clinical Epidemiology", 1, "FIELD-MISMATCH", id="wrong"),
+        ],
+    )
+    def test_a_biblatex_entry_is_compared_like_a_bibtex_one(
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, written: str, code: int,
+        verdict: str,
+    ) -> None:
+        """Read under its BibLaTeX name, a journal can be right and can be wrong.
+
+        Unread, it was neither: the entry was ``INCOMPLETE`` whichever journal
+        it named, which hid a wrong one behind a warning about a missing one.
+        """
+        path = tmp_path / "biblatex.bib"
+        path.write_text(
+            self.BIBLATEX.replace("International Journal of Epidemiology", written),
+            encoding="utf-8",
+        )
+        title = "Risk of pancreatic cancer: associated with family history of cancer"
+        install_registries(
+            monkeypatch, crossref=_StubRegistry("crossref", {MAIN_DOI: record_main(title=title)})
+        )
+        report = tmp_path / "audit.json"
+        argv = check(tmp_path, str(path), "--format", "json", "--output", str(report))
+        assert main(argv) == code
+        payload = json.loads(report.read_text(encoding="utf-8"))
+        assert payload["results"][0]["verdict"] == verdict
+
     def test_a_doi_no_registry_has_exits_one(
         self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, bib: Path,
         capsys: pytest.CaptureFixture[str],

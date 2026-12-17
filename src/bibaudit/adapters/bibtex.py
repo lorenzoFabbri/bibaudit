@@ -1,6 +1,6 @@
 """Read a BibTeX (``.bib``) file into :class:`~bibaudit.model.Reference` objects.
 
-Four public functions:
+Five public functions:
 
 ``parse_bibtex(path)``
     Parse *path* with :mod:`bibtexparser` (v2) and return one Reference per
@@ -10,6 +10,9 @@ Four public functions:
 ``read_bibtex(path)``
     The References alone, with each left-out block raised as a
     :class:`RuntimeWarning`.
+
+``entry_kind(entry_type)``
+    The internal kind of an entry type, BibTeX's or BibLaTeX's.
 
 ``entry_locator(path, key)``
     Map a citekey back to a ``"filename:line"`` string, independent of any
@@ -47,13 +50,14 @@ from ..normalize import (
     clean,
     extract_dois,
     fold,
+    join_title,
     normalize_doi,
     normalize_kind,
     normalize_pmid,
     parse_year,
 )
 
-__all__ = ["duplicate_report", "entry_locator", "parse_bibtex", "read_bibtex"]
+__all__ = ["duplicate_report", "entry_kind", "entry_locator", "parse_bibtex", "read_bibtex"]
 
 # bibtexparser logs every block it abandons, and with no handler configured
 # Python's last-resort handler prints that line to stderr beside this tool's
@@ -198,6 +202,110 @@ def _extract_pmid(fields: dict[str, str]) -> str | None:
     return None
 
 
+#: Entry types naming a book or a part of one that the shared type map does not
+#: carry, nearly all of them BibLaTeX's. They are read here and not added to
+#: ``normalize._KIND_MAP`` because registries use two of the same words for
+#: something else: DataCite's ``Collection`` is a set of datasets, and
+#: Crossref's ``proceedings`` would start contradicting an ``@inproceedings``.
+_ENTRY_KINDS = {
+    "mvbook": "book",
+    "collection": "book",
+    "mvcollection": "book",
+    "proceedings": "book",
+    "mvproceedings": "book",
+    "reference": "book",
+    "mvreference": "book",
+    "bookinbook": "chapter",
+    "suppbook": "chapter",
+    "suppcollection": "chapter",
+    "inreference": "chapter",
+    "suppperiodical": "article",
+    "review": "article",
+    "www": "webpage",
+}
+
+
+def entry_kind(entry_type: str) -> str:
+    """The internal kind of a ``.bib`` entry type, as bibtexparser lowercases it."""
+    return _ENTRY_KINDS.get(entry_type) or normalize_kind(entry_type)
+
+
+def _reference_kind(entry_type: str, fields: dict[str, str]) -> str:
+    """The internal kind of one entry, which for a preprint its fields decide.
+
+    BibLaTeX has no preprint type. Better BibTeX exports one as ``@online`` with
+    ``pubstate = {prepublished}``, and the biblatex manual (§3.14.7) names arXiv
+    in ``eprinttype``, or in its alias ``archiveprefix``. Any other ``eprint`` is
+    no such mark: the field holds PubMed and JSTOR numbers too.
+    """
+    kind = entry_kind(entry_type)
+    if kind != "webpage":
+        return kind
+    prepublished = fold(_first(fields, "pubstate")) == "prepublished"
+    arxiv = fold(_first(fields, "eprinttype", "archiveprefix")) == "arxiv"
+    return "preprint" if prepublished or arxiv else kind
+
+
+def _first(fields: dict[str, str], *names: str) -> str | None:
+    """The first of *names* holding any text, cleaned for display.
+
+    BibTeX and BibLaTeX keep the same fact under different names, and an export
+    may carry one of the pair empty, so a blank field falls through to the next.
+    """
+    for name in names:
+        value = clean(fields.get(name))
+        if value:
+            return value
+    return None
+
+
+def _container(fields: dict[str, str], kind: str) -> str | None:
+    """The journal, the book a chapter appeared in, or the series a book did.
+
+    BibLaTeX calls the journal ``journaltitle`` and treats ``journal`` as an
+    alias of it, so ``journaltitle`` wins where an entry has both.
+    ``journalsubtitle`` is not joined on, as ``booksubtitle`` is: Better BibTeX
+    writes a newspaper's section there. ``series`` is read on a book alone,
+    because on an article it numbers the journal's own series ("3rd ser.").
+    """
+    container = _first(fields, "journaltitle", "journal") or join_title(
+        fields.get("booktitle"), fields.get("booksubtitle")
+    )
+    return container or (_first(fields, "series") if kind == "book" else None)
+
+
+#: An issue identified by number: "3", "1-2", "3es", "suppl 3", "6 Pt 1".
+_NUMBERED_ISSUE_RE = re.compile(
+    r"(?:(?:supplement|suppl|part|pt|s)?[\s._]*+\d++[a-z]{0,2}+[\s,/\u2013-]*+)++", re.IGNORECASE
+)
+
+
+def _issue(fields: dict[str, str]) -> str | None:
+    """The issue number, from ``number`` or from a numbered ``issue``.
+
+    The biblatex manual keeps ``issue`` for a designation that dates the issue,
+    such as "Spring", and sends "Suppl. 3" to ``number``; Better BibTeX writes
+    "suppl 3" to ``issue``. Registries file the number, so a designation
+    compared with it would disagree on a correct entry.
+    """
+    number = _first(fields, "number")
+    if number:
+        return number
+    issue = _first(fields, "issue")
+    return issue if issue and _NUMBERED_ISSUE_RE.fullmatch(issue) else None
+
+
+def _pages(fields: dict[str, str], kind: str) -> str | None:
+    """The pages, or the article number BibLaTeX keeps in ``eid``.
+
+    The biblatex manual defines ``eid`` for an article or a chapter-like section
+    of a larger work. On a report Better BibTeX writes the issuing body's own
+    document number there, such as ICH's "E9(R1)", which locates no page.
+    """
+    names = ("pages", "eid") if kind in {"article", "chapter"} else ("pages",)
+    return _first(fields, *names)
+
+
 def _entry_to_reference(path: pathlib.Path, entry: Entry) -> Reference:
     """Build one Reference from a parsed bibtexparser Entry.
 
@@ -213,30 +321,27 @@ def _entry_to_reference(path: pathlib.Path, entry: Entry) -> Reference:
     if role:
         raw["creator_role"] = role
 
-    # "journal" covers @article; "booktitle" covers @inbook/@incollection —
-    # an entry has at most one of the two, never both, so this is not a
-    # judgement call about which field wins.
-    container = fields.get("journal") or fields.get("booktitle")
+    kind = _reference_kind(entry.entry_type, fields)
 
     return Reference(
         key=entry.key,
         locator=entry_locator(path, entry.key),
-        kind=normalize_kind(entry.entry_type),
+        kind=kind,
         doi=_extract_doi(fields),
         pmid=_extract_pmid(fields),
-        isbn=clean(fields["isbn"]) if fields.get("isbn") else None,
-        url=clean(fields["url"]) if fields.get("url") else None,
-        title=clean(fields["title"]) if fields.get("title") else None,
+        isbn=_first(fields, "isbn"),
+        url=_first(fields, "url"),
+        title=join_title(fields.get("title"), fields.get("subtitle")),
         authors=authors,
         # BibTeX conventionally uses "year"; a "date" field (Zotero's Better
         # BibTeX export, some CSL-flavoured .bib files) is the fallback
         # parse_year handles on its own once handed the right string.
         year=parse_year(fields.get("year")) or parse_year(fields.get("date")),
-        container=clean(container) if container else None,
-        volume=clean(fields["volume"]) if fields.get("volume") else None,
-        issue=clean(fields["number"]) if fields.get("number") else None,
-        pages=clean(fields["pages"]) if fields.get("pages") else None,
-        publisher=clean(fields["publisher"]) if fields.get("publisher") else None,
+        container=_container(fields, kind),
+        volume=_first(fields, "volume"),
+        issue=_issue(fields),
+        pages=_pages(fields, kind),
+        publisher=_first(fields, "publisher"),
         raw=raw,
     )
 

@@ -55,7 +55,7 @@ from typing import Any
 from urllib.parse import quote
 
 from ..model import Name, Record, Reference
-from ..normalize import clean, fold, normalize_doi
+from ..normalize import clean, fold, join_title, normalize_doi
 from .http import Client, Transient
 from .openlibrary import normalize_isbn13
 
@@ -382,26 +382,10 @@ def _parse_creators(people: list[dict[str, Any]]) -> list[Name]:
 
 
 def _title(work: dict[str, Any]) -> str | None:
-    """Join Crossref's separate ``title``/``subtitle`` arrays into one title.
-
-    Reconstructing unconditionally as ``"title: subtitle"`` duplicates the
-    subtitle for the publishers that deposit the full "Title: Subtitle"
-    string in ``title`` *and* repeat the subtitle in ``subtitle`` — folding
-    both sides catches that duplication regardless of case or punctuation
-    differences between the two copies.
-    """
-    titles = work.get("title") or []
-    title = clean(titles[0]) if titles else ""
-    subtitles = work.get("subtitle") or []
-    subtitle = clean(subtitles[0]) if subtitles else ""
-
-    if not subtitle:
-        return title or None
-    if not title:
-        return subtitle
-    if fold(subtitle) in fold(title):
-        return title
-    return f"{title}: {subtitle}"
+    """Join the first of Crossref's ``title`` and ``subtitle`` arrays."""
+    titles = work.get("title") or [None]
+    subtitles = work.get("subtitle") or [None]
+    return join_title(titles[0], subtitles[0])
 
 
 def _years(work: dict[str, Any]) -> dict[str, int]:
