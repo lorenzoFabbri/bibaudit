@@ -169,6 +169,11 @@ class Summary:
         return len(self.results)
 
     @property
+    def unchecked(self) -> int:
+        """References nothing was verified for, which no banner may pass over."""
+        return self.verdicts["UNCHECKED"]
+
+    @property
     def failing(self) -> list[Result]:
         """Results failing under the *default* set — "needs a human's attention"."""
         return [r for r in self.results if r.fails]
@@ -312,7 +317,7 @@ def render_text(
     style = _Style(_supports_colour(out))
     summary = Summary(results, unread=unread, unresolved_citekeys=unresolved_citekeys)
 
-    print(style.bold(f"bibaudit — {summary.total} references checked"), file=out)
+    print(style.bold(f"bibaudit — {summary.total} references"), file=out)
     print(file=out)
     if summary.unread:
         print(style.red(f"entries not audited ({len(summary.unread)})"), file=out)
@@ -420,10 +425,24 @@ def render_text(
         if summary.unresolved_citekeys
         else "",
     ]
+    unchecked = (
+        f"; {summary.unchecked} of {summary.total} not checked" if summary.unchecked else ""
+    )
     if any(causes):
-        print(style.red("FAIL — " + "; ".join(c for c in causes if c)), file=out)
+        print(style.red("FAIL — " + "; ".join(c for c in causes if c) + unchecked), file=out)
+    elif unchecked and summary.unchecked == summary.total:
+        # Exit 0 like a PASS, because an outage is not a defect in the
+        # bibliography, but PASS would claim a check that never happened.
+        print(
+            style.yellow(
+                "NOT CHECKED — nothing was verified for any of the "
+                f"{summary.total} reference(s)"
+            ),
+            file=out,
+        )
     else:
-        print(style.green("PASS — no reference in the failing set"), file=out)
+        colour = style.yellow if unchecked else style.green
+        print(colour("PASS — no reference in the failing set" + unchecked), file=out)
     if failing_verdicts != FAILING_VERDICTS:
         # Only when the policy is not the documented default: printing it on
         # every ordinary run would be noise, and printing it on none of them is

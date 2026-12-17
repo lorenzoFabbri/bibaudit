@@ -756,6 +756,58 @@ class TestBannerAndExitCodeAgree:
                 assert said_fail == (code == 1), (verdict, sorted(policy))
 
 
+class TestTheBannerStatesWhatWasNotChecked:
+    """``UNCHECKED`` never fails a run, so the banner is where it has to show."""
+
+    def _banner(self, *verdicts: str, **kwargs: object) -> str:
+        output = text_of([make_result(verdict=v) for v in verdicts], **kwargs)
+        (line,) = [
+            x for x in output.splitlines() if x.startswith(("PASS", "FAIL", "NOT CHECKED"))
+        ]
+        return line
+
+    def test_a_run_that_checked_nothing_does_not_pass(self) -> None:
+        assert self._banner("UNCHECKED", "UNCHECKED") == (
+            "NOT CHECKED — nothing was verified for any of the 2 reference(s)"
+        )
+        assert Summary([make_result(verdict="UNCHECKED")]).exit_code() == 0
+
+    def test_a_partial_outage_is_counted_on_the_pass_line(self) -> None:
+        assert self._banner("OK", "UNCHECKED", "UNCHECKED") == (
+            "PASS — no reference in the failing set; 2 of 3 not checked"
+        )
+
+    def test_a_fully_checked_run_says_nothing_more(self) -> None:
+        assert self._banner("OK", "INCOMPLETE") == "PASS — no reference in the failing set"
+        assert self._banner("BAD-ID") == "FAIL — 1 reference(s) in the failing set"
+
+    def test_a_failing_run_counts_them_too(self) -> None:
+        assert self._banner("BAD-ID", "UNCHECKED") == (
+            "FAIL — 1 reference(s) in the failing set; 1 of 2 not checked"
+        )
+
+    @pytest.mark.parametrize(
+        ("kwargs", "cause"),
+        [
+            ({"unread": [Unread("references.bib:3", "no closing brace")]}, "1 entry not audited"),
+            (
+                {"unresolved_citekeys": {"paper.qmd": ["smith2020"]}},
+                "1 unresolved citation key(s)",
+            ),
+            (
+                {"failing_verdicts": frozenset({"UNCHECKED"})},
+                "1 reference(s) in the failing set",
+            ),
+        ],
+    )
+    def test_a_failure_outranks_not_checked(self, kwargs: dict[str, object], cause: str) -> None:
+        assert self._banner("UNCHECKED", **kwargs) == f"FAIL — {cause}; 1 of 1 not checked"
+
+    def test_the_heading_counts_references_without_calling_them_checked(self) -> None:
+        output = text_of([make_result(verdict="UNCHECKED")])
+        assert output.splitlines()[0] == "bibaudit — 1 references"
+
+
 class TestRetractionCouldNotBeCorroborated:
     """A PASS during a registry outage must not read cleaner than the evidence.
 

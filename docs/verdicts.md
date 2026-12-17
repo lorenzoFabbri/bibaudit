@@ -34,7 +34,9 @@ By default the report prints only the five failing groups plus `DISPUTED` — wh
 
 `OK` is a per-reference verdict and means every checked field agreed with a registry that answered.
 
-`PASS` is the run-level banner and is not in `VERDICTS` at all. `report.py` prints `PASS — no reference in the failing set` whenever no reference falls in the failing set, so a run whose entries are all `INCOMPLETE`, all `DISPUTED`, or all `UNCHECKED` prints `PASS` and exits 0. A total registry outage produces exactly that: every reference `UNCHECKED`, banner `PASS`, exit 0. Read the summary counts, which name every verdict that occurred, rather than the banner.
+`PASS` is the run-level banner and is not in `VERDICTS` at all. `report.py` prints `PASS — no reference in the failing set` whenever no reference falls in the failing set, so a run whose entries are all `INCOMPLETE` or all `DISPUTED` prints `PASS` and exits 0. Read the summary counts, which name every verdict that occurred, rather than the banner.
+
+The banner does state how many references were `UNCHECKED`. When some were, the line ends with the count, as in `PASS — no reference in the failing set; 58 of 59 not checked`, and a `FAIL` line ends the same way. When every reference was and nothing failed, as in a total registry outage, the line is `NOT CHECKED — nothing was verified for any of the 59 reference(s)` and the exit code is still 0.
 
 The banner is computed from the policy in force, not from the default one, so it can never announce a failure on a run the tool deliberately passed. When `--fail-on` is set to something other than the default, the report prints the set in force underneath the banner. References that need attention but sit outside the configured set are counted on their own line rather than passed over in silence.
 
@@ -77,7 +79,7 @@ The report keeps them apart in three places: `ADJUDICATED` ranks higher, so it p
 
 ## `UNCHECKED` never fails
 
-A registry outage is ignorance, not a defect in your bibliography. A check that breaks the build whenever Crossref is down for an afternoon is a check people learn to bypass, and a bypassed check protects nobody. So `UNCHECKED` stays out of the failing set — but it is never silent: it appears in the summary counts, and when a source that carries retraction linkage could not be reached the report says so beside the banner.
+A registry outage is ignorance, not a defect in your bibliography. A check that breaks the build whenever Crossref is down for an afternoon is a check people learn to bypass, and a bypassed check protects nobody. So `UNCHECKED` stays out of the failing set — but it is never silent: it appears in the summary counts and in the closing banner, and when a source that carries retraction linkage could not be reached the report says so beside the banner.
 
 ### Three ways to reach it, and the third is not an outage
 

@@ -54,7 +54,7 @@ The silenced difference keeps both values and gains the reason. `--show-suppress
 
 ```console
 $ bibaudit check references.bib --show-suppressed
-bibaudit — 1 references checked
+bibaudit — 1 references
 
 ADJUDICATED  (1)  a difference this project's .bibaudit.toml decided to accept
     papantoniou2017colorectal  references.bib:41

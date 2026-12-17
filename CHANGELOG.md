@@ -16,6 +16,8 @@ From Zotero, bibaudit now reads the proceedings title of a conference paper, the
 
 `--suggest` writes a missing container to the field that the entry's type uses: `booktitle` for a conference paper and `series` for a book. It wrote `journal` for both. It proposes no container for a type that has no field for one, such as `@misc`.
 
+The closing line says how many references were not checked, as in `PASS — no reference in the failing set; 58 of 59 not checked`. When every reference was `UNCHECKED` and nothing failed, it reads `NOT CHECKED — nothing was verified for any of the 59 reference(s)`, where it used to read `PASS`. The exit code is still 0, because a registry outage is not a defect in the bibliography. The first line of the report now reads `bibaudit — 59 references`, without the word `checked`. The JSON report is unchanged.
+
 When bibaudit cannot read its list of certificate authorities, it stops with exit code 2 and names the file. Every lookup needs that list, which the `certifi` package installs. bibaudit used to treat the failure as a registry outage: it tried each lookup five times, reported every reference `UNCHECKED`, printed `PASS` and exited 0.
 
 ## [0.1.4] - 2026-11-27

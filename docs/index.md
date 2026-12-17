@@ -12,7 +12,7 @@ Three entries: one whose stored fields all agree but which omits a volume PubMed
 
 ```console
 $ bibaudit check references.bib
-bibaudit — 3 references checked
+bibaudit — 3 references
 
 BAD-ID  (1)  the identifier resolves in no consulted registry
     jones2020method  references.bib:23
@@ -81,7 +81,7 @@ It also cannot prove that a work does not exist. Registry coverage has real gaps
 
 !!! warning "A passing report is a narrower claim than it looks"
 
-    `OK`, the per-reference verdict, means every field bibaudit could check agreed with a registry that answered. `PASS`, the line at the end of the run, is weaker than that and is not a verdict at all: it means no reference fell into the *failing set*. `INCOMPLETE`, `DISPUTED` and `UNCHECKED` are all outside that set, so a run in which no registry could be reached reports every entry `UNCHECKED` and still prints `PASS`, and still exits 0 — because an outage is not a defect in your bibliography and must not break your build. Read the summary counts, not the last line.
+    `OK`, the per-reference verdict, means every field bibaudit could check agreed with a registry that answered. `PASS`, the line at the end of the run, is weaker than that and is not a verdict at all: it means no reference fell into the *failing set*. `INCOMPLETE`, `DISPUTED` and `UNCHECKED` are all outside that set. The line does say how many references were `UNCHECKED`, and it reads `NOT CHECKED` instead of `PASS` when all of them were. An `UNCHECKED` reference never makes the run exit 1 by default, because an outage is not a defect in your bibliography and must not break your build. Read the summary counts, not the last line.
 
     Neither word means the references support the claims they are attached to, and neither means nothing in the file was ever retracted — retraction linkage has to have been deposited or logged somewhere before anyone can find it. [Limits](limits.md) states the boundary in full.
 

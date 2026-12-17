@@ -841,7 +841,10 @@ class TestOffline:
         """
         with pytest.warns(RuntimeWarning, match=r"Retraction Watch data could not be fetched"):
             assert main(check(tmp_path, str(bib), "--offline")) == 0
-        assert "UNCHECKED" in capsys.readouterr().out
+        out = capsys.readouterr().out
+        assert "UNCHECKED" in out
+        assert "NOT CHECKED — nothing was verified" in out
+        assert "PASS" not in out
 
     @pytest.fixture
     def unidentified(self, tmp_path: Path) -> Path:

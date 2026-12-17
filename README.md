@@ -12,7 +12,7 @@ No language model is involved at any point. Every verdict is reproducible from t
 
 ```console
 $ bibaudit check references.bib
-bibaudit — 438 references checked
+bibaudit — 438 references
 
 BAD-ID  (1)  the identifier resolves in no consulted registry
     jones2020method  references.bib:301

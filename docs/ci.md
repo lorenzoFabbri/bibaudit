@@ -22,9 +22,9 @@ Exit `2` means the invocation or the machine was at fault, not the bibliography.
 
 ## An outage is not a failure
 
-A reference that no registry could be reached about gets the verdict `UNCHECKED`, and `UNCHECKED` is not in the default failing set. A run in which every registry times out reports `UNCHECKED` for every reference it had to ask a registry about, prints `PASS — no reference in the failing set`, and exits `0`.
+A reference that no registry could be reached about gets the verdict `UNCHECKED`, and `UNCHECKED` is not in the default failing set. A run in which every registry times out reports `UNCHECKED` for every reference it had to ask a registry about, and exits `0`. The closing line then reads `NOT CHECKED — nothing was verified for any of the 59 reference(s)`, or, when only some references went unchecked, `PASS — no reference in the failing set; 58 of 59 not checked`.
 
-That is a decision, not an oversight. A check that breaks the build whenever Crossref is down for an afternoon is a check people learn to bypass, and a bypassed check protects nobody. The cost is that a green build is a weaker statement than it looks: read the summary counts, not the exit code alone.
+That is a decision, not an oversight. A check that breaks the build whenever Crossref is down for an afternoon is a check people learn to bypass, and a bypassed check protects nobody. The cost is that a green build is a weaker statement than it looks: read the closing line and the summary counts, not the exit code alone.
 
 For retractions the report states the gap. When no registry that answered recorded a retraction *and* a registry that could have recorded one was unreachable, a line prints beside the banner: `retraction status not corroborated for 3 reference(s): pubmed unreachable`. It is printed once for the run, and it does not touch the exit code. A job that gates only on `$?` will not see it.
 
