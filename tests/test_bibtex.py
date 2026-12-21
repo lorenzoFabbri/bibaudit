@@ -230,6 +230,31 @@ class TestBibLaTeXSpellings:
         """"Spring 2010" and a registry's "2" can be the same issue."""
         assert self._read(tmp_path, f"issue = {{{issue}}}").issue is None
 
+    @pytest.mark.parametrize(
+        ("kind", "field"),
+        [
+            ("report", "institution"),
+            ("techreport", "institution"),
+            ("thesis", "institution"),
+            ("phdthesis", "school"),
+            ("mastersthesis", "school"),
+        ],
+    )
+    def test_a_report_or_thesis_keeps_its_publisher_in_institution(
+        self, tmp_path: pathlib.Path, kind: str, field: str
+    ) -> None:
+        ref = self._read(tmp_path, f"{field} = {{RAND Corporation}}", kind=kind)
+        assert ref.publisher == "RAND Corporation"
+
+    def test_a_report_s_own_publisher_wins(self, tmp_path: pathlib.Path) -> None:
+        ref = self._read(
+            tmp_path, "institution = {Epidemiology}", "publisher = {openRxiv}", kind="report"
+        )
+        assert ref.publisher == "openRxiv"
+
+    def test_an_institution_is_no_publisher_on_other_types(self, tmp_path: pathlib.Path) -> None:
+        assert self._read(tmp_path, "institution = {RAND Corporation}", kind="book").publisher is None
+
     def test_a_book_s_series_is_its_container(self, tmp_path: pathlib.Path) -> None:
         series = "series = {Statistics for Biology and Health}"
         assert self._read(tmp_path, series, kind="book").container == (

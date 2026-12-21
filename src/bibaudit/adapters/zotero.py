@@ -281,6 +281,20 @@ _CONTAINER_FIELDS = (
 )
 
 
+def _publisher(fields: Mapping[str, Any]) -> str | None:
+    """The item's publisher, under whichever name its type gives the field.
+
+    Zotero's schema maps a report's ``institution`` and a thesis's
+    ``university`` onto ``publisher``, and both the item JSON and the database
+    hold them under those names.
+    """
+    for name in ("publisher", "institution", "university"):
+        value = clean(fields.get(name))
+        if value:
+            return value
+    return None
+
+
 def _container(fields: Mapping[str, Any], kind: str) -> str | None:
     """The journal or book an item appeared in, or the series a book did."""
     names = (*_CONTAINER_FIELDS, "series") if kind == "book" else _CONTAINER_FIELDS
@@ -338,7 +352,7 @@ def _zotero_json_item_to_reference(data: dict[str, Any]) -> Reference:
         volume=clean(data["volume"]) if data.get("volume") else None,
         issue=clean(data["issue"]) if data.get("issue") else None,
         pages=clean(data["pages"]) if data.get("pages") else None,
-        publisher=clean(data["publisher"]) if data.get("publisher") else None,
+        publisher=_publisher(data),
         raw=raw,
     )
 
@@ -713,7 +727,7 @@ def _build_reference_from_row(
         volume=clean(fields["volume"]) if fields.get("volume") else None,
         issue=clean(fields["issue"]) if fields.get("issue") else None,
         pages=clean(fields["pages"]) if fields.get("pages") else None,
-        publisher=clean(fields["publisher"]) if fields.get("publisher") else None,
+        publisher=_publisher(fields),
         raw=raw,
     )
 

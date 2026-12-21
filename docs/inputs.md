@@ -14,7 +14,7 @@ A directory argument is walked for the bibliography and document extensions only
 
 ## `.bib`
 
-Every entry is parsed, and every field is kept. `title`, `author` (or `editor`), `year` (or `date`), `journal` or `booktitle` (or a book's `series`), `volume`, `number`, `pages`, `publisher`, `doi`, `pmid` (or a PubMed-typed `eprint`), `isbn` and `url` are read into the reference bibaudit checks; the entry's complete field dictionary is carried along beside it untouched, in the file's own capitalisation, so a report can show you what the file says.
+Every entry is parsed, and every field is kept. `title`, `author` (or `editor`), `year` (or `date`), `journal` or `booktitle` (or a book's `series`), `volume`, `number`, `pages`, `publisher` (or, for a report or a thesis, `institution` or `school`), `doi`, `pmid` (or a PubMed-typed `eprint`), `isbn` and `url` are read into the reference bibaudit checks; the entry's complete field dictionary is carried along beside it untouched, in the file's own capitalisation, so a report can show you what the file says.
 
 BibLaTeX, the format Better BibTeX exports from Zotero, has fields that BibTeX lacks. bibaudit reads these, as the [biblatex manual](https://ctan.org/pkg/biblatex) defines them:
 
@@ -28,7 +28,7 @@ BibLaTeX, the format Better BibTeX exports from Zotero, has fields that BibTeX l
 
 BibLaTeX also has more entry types. bibaudit checks `@collection`, `@proceedings`, `@reference` and their multi-volume forms as books; `@inreference`, `@bookinbook`, `@suppbook` and `@suppcollection` as chapters; and `@review` and `@suppperiodical` as articles. It searches Open Library for a book or a chapter that has no identifier. BibLaTeX has no type for a preprint, so bibaudit reads an `@online` entry as a preprint when the entry says `pubstate = {prepublished}`, as Better BibTeX writes it, or names arXiv in `eprinttype`. Any other `@online` entry is a web page.
 
-bibaudit does not compare `journalsubtitle`, where Better BibTeX writes a newspaper's section, or `maintitle`, the title of a multi-volume work, because a registry may hold the single volume's title. It does not read `institution` or `organization` as the publisher, because the registry often names the platform that hosts a report. It does not fill in a field that an entry inherits through `crossref` or `xdata`, so it reports that field as missing.
+bibaudit does not compare `journalsubtitle`, where Better BibTeX writes a newspaper's section, or `maintitle`, the title of a multi-volume work, because a registry may hold the single volume's title. It reads a report's or a thesis's `institution`, and BibTeX's `school`, as its publisher, because that is where the manual puts the issuing body; but the registry often names the service that hosts a report, so a difference there is an `info` note and never fails. It does not read `organization` as the publisher. It does not fill in a field that an entry inherits through `crossref` or `xdata`, so it reports that field as missing.
 
 The author field is never split naively on `" and "`: `{The Endogenous Hormones and Breast Cancer Collaborative Group}` is one author, and splitting it would invent an author-list mismatch. BibTeX's `and others` is recognised as *et al.*, not as a person named "others", and it truncates the comparison instead of being counted as a name. An entry with no `author` but with an `editor` uses the editors and records that it did so, because an edited volume cited by its editors is correct BibTeX.
 
@@ -94,7 +94,7 @@ If a `-wal` or `-journal` sidecar exists, Zotero is mid-write and the main file 
 
 What is read: every item that is not an `attachment`, a `note` or an `annotation`, since a library with one article and three attached PDFs is one citation, not four. Trashed items are excluded. Field IDs and item-type IDs are resolved **by name** at read time, never hardcoded, because Zotero renumbers them across schema migrations and a library synced since 2015 has been through several.
 
-Zotero gives the field for the journal or book a different name on each item type. bibaudit reads `publicationTitle`, `bookTitle`, `proceedingsTitle`, `encyclopediaTitle` and `dictionaryTitle`, and, for a book, the `series` it belongs to.
+Zotero gives the field for the journal or book a different name on each item type. bibaudit reads `publicationTitle`, `bookTitle`, `proceedingsTitle`, `encyclopediaTitle` and `dictionaryTitle`, and, for a book, the `series` it belongs to. The publisher is `publisher`, except on a report, which keeps it in `institution`, and a thesis, in `university`.
 
 `Extra` is one of the fields read, because Zotero's item schema has no PMID field and `Extra` is where its own users, its translators and its PubMed import all put one, a labelled line at a time. A line the label `PMID` **opens at column zero** is a declaration and is read; nothing else in the box is. That rules out the `PMCID: PMC5860629` line which usually sits directly beneath it — a different identifier for a different index, and one whose label does not begin with `PMID` — and it rules out the free notes, call numbers and reading reminders the same box holds. The first declaration settles it: where that line's value is not PMID-shaped, the entry records no PMID rather than falling through to whatever number a later line names.
 

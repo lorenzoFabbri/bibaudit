@@ -1851,6 +1851,22 @@ class TestTruncatedByline:
         assert not authors[1].collective
 
 
+class TestWhereEachItemTypeKeepsItsPublisher:
+    """Zotero's schema maps a report's ``institution`` and a thesis's ``university`` onto ``publisher``."""
+
+    @pytest.mark.parametrize(
+        ("item_type", "field"),
+        [("book", "publisher"), ("report", "institution"), ("thesis", "university")],
+    )
+    def test_both_zotero_shaped_readers(
+        self, tmp_path: pathlib.Path, item_type: str, field: str
+    ) -> None:
+        path = tmp_path / "items.json"
+        path.write_text(json.dumps([{"key": "K", "itemType": item_type, field: "RAND Corporation"}]))
+        row = zotero._build_reference_from_row("K", item_type, {field: "RAND Corporation"}, [])
+        assert [read_zotero(path)[0].publisher, row.publisher] == ["RAND Corporation"] * 2
+
+
 class TestWhereEachItemTypeKeepsItsContainer:
     """Zotero's schema names the field differently on each item type."""
 

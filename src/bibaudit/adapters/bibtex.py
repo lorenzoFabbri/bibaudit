@@ -259,6 +259,19 @@ def _first(fields: dict[str, str], *names: str) -> str | None:
     return None
 
 
+def _publisher(fields: dict[str, str], kind: str) -> str | None:
+    """The publisher, which a report or a thesis keeps in ``institution``.
+
+    The biblatex manual gives ``@report`` and ``@thesis`` an ``institution``
+    and no ``publisher``; BibTeX's ``@techreport`` uses ``institution`` and
+    its ``@phdthesis`` and ``@mastersthesis`` use ``school``, which biblatex
+    accepts as an alias.
+    """
+    if kind in {"report", "thesis"}:
+        return _first(fields, "publisher", "institution", "school")
+    return _first(fields, "publisher")
+
+
 def _container(fields: dict[str, str], kind: str) -> str | None:
     """The journal, the book a chapter appeared in, or the series a book did.
 
@@ -342,7 +355,7 @@ def _entry_to_reference(path: pathlib.Path, entry: Entry) -> Reference:
         volume=_first(fields, "volume"),
         issue=_issue(fields),
         pages=_pages(fields, kind),
-        publisher=_first(fields, "publisher"),
+        publisher=_publisher(fields, kind),
         raw=raw,
     )
 
