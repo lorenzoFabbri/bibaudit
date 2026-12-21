@@ -20,7 +20,7 @@ Both are invisible to every tool whose test is "does the identifier resolve". Th
 title, authors, year, container, volume, issue, pages, publisher, pmid
 ```
 
-A stored field outside that tuple is never adjudicated: the DOI and the entry's own type are inspected, but neither can produce a mismatch, and the rest are read and left alone. "Verified" in a report covers these nine fields and nothing else.
+A stored field outside that tuple is never adjudicated: the DOI and the entry's own type are inspected, but neither can produce a mismatch, and the rest are read and left alone. "Verified" in a report covers these nine fields and nothing else. The publisher is weighed only where a citation prints it. For a journal article, a preprint, a report or a thesis, a difference is an `info` note and never fails, because the registry names whoever holds the DOI now or whoever deposited the work; [registry defects](registry-artifacts.md#publishers-named-by-a-journals-current-owner) gives the cases.
 
 The DOI is not on the list, because it is the lookup *key*, not a field with two independent opinions to weigh: the registry record is in hand *because* the stored DOI resolved to it. When the record's own DOI differs anyway, the cause is a redirect or an alias — `doi.org` content-negotiates the JSTOR DOI to the publisher's own — and that is reported as a `doi/alias` note so a reader who looks the entry up by hand is not surprised by a different identifier. It can never be a failure.
 

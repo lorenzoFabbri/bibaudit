@@ -493,20 +493,19 @@ def _reference_agreeing_with(record: Record, key: str, **overrides: Any) -> Refe
 class TestPublisherIsDeliberatelyNotMapped:
     """``attributes.publisher`` is read, kept in ``raw``, and not compared.
 
-    Every DataCite response carries it, and ``compare._check_scalar`` already
-    has a ``publisher`` clause waiting — it just returns early because
-    ``Record.publisher`` is ``None``. Filling it in is a one-line change that
-    switches a *new field-level check on for every DataCite-resolved reference
-    at once*, and rule 3 says a check ships with its known-benign exceptions
-    or it does not ship. ``benign.py`` has no publisher clause of any kind,
-    and this module may not add one.
+    Every DataCite response carries it, and ``compare._check_publisher`` already
+    has a clause waiting — it just returns early because ``Record.publisher``
+    is ``None``. Filling it in is a one-line change that switches a *new
+    field-level check on for every DataCite-resolved reference at once*, and
+    rule 3 says a check ships with its known-benign exceptions or it does not
+    ship.
 
-    The three tests that assert what *would* happen exist because "we decided
-    not to" is worth nothing to the next reader without the evidence attached.
-    They construct the mapped record by hand and run the real comparison, so
-    the day someone adds the ``benign`` rules and flips the mapping on, these
-    tests fail loudly and say exactly which cases the new rules have to cover
-    — rather than the fixtures quietly agreeing with whatever was shipped.
+    The tests that assert what *would* happen exist because "we decided not
+    to" is worth nothing to the next reader without the evidence attached.
+    They construct the mapped record by hand and run the real comparison. A
+    journal article and a preprint are already safe, because their publisher
+    is compared at ``info`` only; a dataset is not, and the day someone flips
+    the mapping on, that test says which case is still uncovered.
     """
 
     def test_the_record_carries_no_publisher(self) -> None:
@@ -525,23 +524,17 @@ class TestPublisherIsDeliberatelyNotMapped:
         record = _record("journal_article", _JOURNAL)
         assert record.raw["publisher"] == "Design and Technology Education: An International Journal"
 
-    def test_mapping_it_would_fail_a_correct_bibliography(self) -> None:
-        """The concrete false alarm, on a real recorded response.
+    def test_mapped_on_a_journal_article_it_would_be_a_note(self) -> None:
+        """DataCite's value for an OJS journal is the journal's own title.
 
         DataCite defines ``publisher`` as whoever holds, archives, publishes,
-        prints, distributes, releases, issues or produces the resource — so an
+        prints, distributes, releases, issues or produces the resource, so an
         OJS journal deposits its *own title* there.
         ``10.24377/dteij.article3641`` returns "Design and Technology
-        Education: An International Journal", which is the journal, already
-        checked as ``container``. Whatever a bibliography records as this
-        article's publisher — the Design and Technology Association that owns
-        the journal, or Liverpool John Moores University, whose OJS instance
-        the deposit's own ``url`` points at — it is not the journal's title.
-
-        The result is not a note or a warning: ``_check_scalar`` grades an
-        unexplained scalar difference ``error``, and ``verdict_for`` turns any
-        error into ``FIELD-MISMATCH``, which is in ``model.FAILING_VERDICTS``.
-        A correct entry would fail somebody's CI.
+        Education: An International Journal", the journal, already checked as
+        ``container``. A journal article's publisher is compared at ``info``
+        only (``compare._check_publisher``), so a correct entry naming
+        Liverpool John Moores University would get a note and stay ``OK``.
         """
         record = _record("journal_article", _JOURNAL)
         record.publisher = record.raw["publisher"]  # what the one-line change does
@@ -549,31 +542,43 @@ class TestPublisherIsDeliberatelyNotMapped:
             record, "dteij2026names", publisher="Liverpool John Moores University"
         )
         result = compare(ref, {"datacite": record})
-        assert result.verdict == "FIELD-MISMATCH"
-        assert result.fails is True
+        assert result.verdict == "OK"
         assert [(i.field, i.kind, i.severity) for i in result.issues] == [
-            ("publisher", "mismatch", "error")
+            ("publisher", "differs", "info")
         ]
 
-    def test_mapping_it_would_report_every_preprint_incomplete(self) -> None:
-        """The quieter, larger half of the same false alarm.
+    def test_mapped_on_a_preprint_it_would_say_nothing(self) -> None:
+        """``10.48550/arXiv.1706.03762`` publishes as "arXiv".
 
-        ``10.48550/arXiv.1706.03762`` publishes as "arXiv". Nobody writes
-        ``publisher = {arXiv}`` in a ``@misc`` preprint entry, so the missing
-        branch of ``_check_scalar`` fires instead of the mismatch branch and
-        every DataCite-resolved preprint in a bibliography turns
-        ``INCOMPLETE``. That does not fail a build, which is exactly what
-        makes it dangerous: it is pure volume in the report, and a report
-        nobody finishes reading is the failure mode rule 3 names.
+        Nobody writes ``publisher = {arXiv}`` in a preprint entry, and a
+        preprint's registry publisher is never reported missing.
         """
         record = _record("arxiv_preprint", _ARXIV)
         record.publisher = record.raw["publisher"]
         ref = _reference_agreeing_with(record, "vaswani2017attention")
-        assert ref.publisher is None  # as a @misc preprint entry really is
+        assert ref.publisher is None  # as a preprint entry really is
+        result = compare(ref, {"datacite": record})
+        assert result.verdict == "OK"
+        assert result.issues == []
+
+    def test_mapping_it_would_report_a_correct_dataset_incomplete(self) -> None:
+        """The shape that still keeps the mapping off.
+
+        ``10.15468/dl.pqqnhb``, a GBIF download, publishes as "The Global
+        Biodiversity Information Facility": the repository holding the data,
+        which a bibliography citing the download does not record as its
+        publisher. A dataset's publisher is weighed like a book's, so the
+        missing branch of ``_check_scalar`` fires and a correct entry turns
+        ``INCOMPLETE``, pure volume in a report, which rule 3 forbids.
+        """
+        record = _record("organizational_creator", _GBIF)
+        record.publisher = record.raw["publisher"]
+        ref = _reference_agreeing_with(record, "gbif2021download")
+        assert ref.publisher is None
         result = compare(ref, {"datacite": record})
         assert result.verdict == "INCOMPLETE"
-        assert [(i.field, i.kind, i.severity) for i in result.issues] == [
-            ("publisher", "missing", "warning")
+        assert ("publisher", "missing", "warning") in [
+            (i.field, i.kind, i.severity) for i in result.issues
         ]
 
     def test_a_genuinely_wrong_journal_is_still_caught(self) -> None:

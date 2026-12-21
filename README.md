@@ -6,7 +6,7 @@
 
 **Documentation: <https://lorenzofabbri.github.io/bibaudit/>**
 
-bibaudit checks that every reference in a bibliography exists and that every stored field matches the publisher's record in Crossref, DataCite, PubMed and, for books, Open Library: title, every author, year, journal, volume, issue, pages, publisher, and a PMID stored beside a DOI. Every reference that resolves to a DOI is also checked for retraction against Retraction Watch's own export and PubMed's expression-of-concern cross-reference, neither of which depends on what a publisher deposited with Crossref. Where an entry names co-authors that no registry consulted for it names, zbMATH Open is asked who wrote the work.
+bibaudit checks that every reference in a bibliography exists and that every stored field matches the publisher's record in Crossref, DataCite, PubMed and, for books, Open Library: title, every author, year, journal, volume, issue, pages, the publisher of a book, chapter or proceedings paper, and a PMID stored beside a DOI. Every reference that resolves to a DOI is also checked for retraction against Retraction Watch's own export and PubMed's expression-of-concern cross-reference, neither of which depends on what a publisher deposited with Crossref. Where an entry names co-authors that no registry consulted for it names, zbMATH Open is asked who wrote the work.
 
 No language model is involved at any point. Every verdict is reproducible from the cached registry response, and any of them can be re-derived by hand.
 

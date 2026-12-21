@@ -192,13 +192,12 @@ class DataCite:
         # DataCite response carries `attributes.publisher`, and the value is
         # still reachable through `raw` below for anyone who needs it.
         #
-        # Mapping it would switch on `compare._check_scalar("publisher", ...)`
-        # for every DataCite-resolved reference at once, and that check grades
-        # an unexplained difference `severity="error"`, which `verdict_for`
-        # turns into FIELD-MISMATCH — a member of `model.FAILING_VERDICTS`.
-        # `benign.py` has no publisher rule of any kind to absorb the known
-        # cases, so this would be a brand-new source of build failures, which
-        # rule 3 forbids.
+        # Mapping it would switch on `compare._check_publisher` for every
+        # DataCite-resolved reference at once. For a journal article, a
+        # preprint, a report or a thesis that check reports a difference at
+        # `info` only, but for every other kind it grades an unexplained
+        # difference `severity="error"`, which `verdict_for` turns into
+        # FIELD-MISMATCH, and reports a value the entry omits as `missing`.
         #
         # The reason it would misfire is not string instability ("Springer" vs
         # "Springer Science and Business Media LLC", true as that is) but a
@@ -211,17 +210,15 @@ class DataCite:
         # An International Journal" — the *journal title*, which would collide
         # with a correct `publisher = {Liverpool John Moores University}`;
         # 10.48550/arxiv.1706.03762 publishes as "arXiv"; 10.15468/dl.pqqnhb
-        # as "The Global Biodiversity Information Facility". The second and
-        # third are DataCite-only deposits whose BibTeX entries carry no
-        # `publisher` at all, so they would take the other branch of
-        # `_check_scalar` and turn INCOMPLETE — a whole class of preprints
-        # newly flagged for a field nobody writes in a preprint entry.
+        # as "The Global Biodiversity Information Facility". The first two are
+        # an article and a preprint, compared at `info` only. The third is a
+        # dataset whose entry carries no `publisher`, so it would take the
+        # `missing` branch of `_check_scalar` and turn INCOMPLETE, and so
+        # would every repository-held dataset or software deposit.
         #
-        # Enabling it needs all of: a `publisher` clause in `benign.py`
-        # covering at least publisher-equals-container and the corporate-form
-        # variants, its false-positive *and* true-positive tests in
-        # `tests/test_benign.py`, and a decision on whether a publisher
-        # difference deserves "error" at all. Whoever does that must also
+        # Enabling it needs a rule for the repository-as-publisher shape on
+        # datasets and software, with its false-positive *and* true-positive
+        # tests in `tests/test_benign.py`. Whoever does that must also
         # handle DataCite schema 4.5, which allows `publisher` to be an object
         # (`{"name": ..., "publisherIdentifier": ...}`) rather than a string —
         # `clean()` on that dict would not raise, it would stringify, and the

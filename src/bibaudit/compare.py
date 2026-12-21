@@ -289,6 +289,74 @@ def _alternate_containers(ctx: _Context) -> list[tuple[str, str]]:
     ]
 
 
+#: Entry types, folded as :func:`~bibaudit.normalize.normalize_kind` folds them,
+#: of a periodical article. BibTeX's and biblatex's ``@article`` define no
+#: ``publisher`` field, so no standard style prints one, and the CSL and Zotero
+#: types listed are the same works exported another way. The raw type is read
+#: rather than the internal kind because ``inproceedings`` and
+#: ``conferencePaper`` also fold to ``article``, and a proceedings volume's
+#: publisher is printed.
+_PERIODICAL_TYPES = frozenset(
+    {
+        "article",
+        "journalarticle",
+        "magazinearticle",
+        "newspaperarticle",
+        "article-journal",
+        "article-magazine",
+        "article-newspaper",
+    }
+)
+
+
+def _unweighed_publisher_note(ref: Reference) -> str | None:
+    """Why this entry's publisher cannot be held against the registry's, or ``None``.
+
+    Crossref's ``publisher`` is the name of whoever holds the DOI now, applied
+    to every work under it: 10.1289/ehp5444, a 2019 article in *Environmental
+    Health Perspectives*, which NIEHS published, reads ``American Chemical
+    Society (ACS)`` since the journal passed to ACS. For a journal article or a
+    preprint that name is not part of the citation at all. For a report or a
+    thesis the registry often names the service that deposited it: Crossref
+    files reports under the Office of Scientific and Technical Information and
+    the Defense Technical Information Center, which host them.
+    """
+    if normalize_kind(ref.kind) == "preprint" or fold(ref.kind).replace(" ", "-") in _PERIODICAL_TYPES:
+        return (
+            "a journal article or preprint is cited without its publisher, and "
+            "the registry names whoever holds the DOI now"
+        )
+    if normalize_kind(ref.kind) in {"report", "thesis"}:
+        return (
+            "the registry often names the service that deposited a report or "
+            "thesis rather than the institution that issued it"
+        )
+    return None
+
+
+def _check_publisher(ctx: _Context) -> None:
+    """Compare the publisher, at ``info`` only where the registry's is not the work's.
+
+    Where :func:`_unweighed_publisher_note` gives a reason, a registry value the
+    entry omits is not reported and a difference is a ``publisher/differs``
+    note, which ``verdict_for`` does not read. Every other entry goes through
+    :func:`_check_scalar` like any plain field.
+    """
+    note = _unweighed_publisher_note(ctx.ref)
+    if note is None:
+        _check_scalar(ctx, "publisher", "publisher", ctx.ref.publisher)
+        return
+    stored_text = clean(ctx.ref.publisher)
+    registry_text, holder = _registry_value(ctx, "publisher")
+    if holder is None or not registry_text or not stored_text:
+        return
+    if fold(stored_text) == fold(registry_text):
+        if stored_text != registry_text:
+            ctx.add("publisher", "cosmetic", "info", stored_text, registry_text, source=holder.source)
+        return
+    ctx.add("publisher", "differs", "info", stored_text, registry_text, source=holder.source, note=note)
+
+
 def _check_scalar(
     ctx: _Context,
     field: str,
@@ -1811,7 +1879,7 @@ def compare(
     _check_scalar(ctx, "volume", "volume", ref.volume, optional_for_kinds={"book"})
     _check_scalar(ctx, "issue", "issue", ref.issue, optional_for_kinds={"book"})
     _check_pages(ctx)
-    _check_scalar(ctx, "publisher", "publisher", ref.publisher)
+    _check_publisher(ctx)
     _check_kind(ctx)
     _check_doi(ctx)
     _check_pmid(ctx)

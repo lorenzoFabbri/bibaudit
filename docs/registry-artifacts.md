@@ -2,7 +2,7 @@
 
 This page lists the cases where the registry record is wrong and the stored reference is right. Most are checks in `src/bibaudit/benign.py`. An entry a check matches is reported as `REGISTRY-ARTIFACT` instead of as a defect, and no check ever adopts the registry's value.
 
-A few sections describe defects handled outside `benign.py` (in `names.py`, `normalize.py`, `registries/crossref.py`, `registries/pubmed.py`, `registries/search.py` or `compare.py`), because they concern the shape of a list, the direction of a relation or the spelling of a number, where the other checks compare two strings. Each says where it lives. *Online-first versus print year* and *Container titles* are not suppressions: nothing there is defective, and the entry stays `OK` with an `info` note saying which of the registry's own values matched.
+A few sections describe defects handled outside `benign.py` (in `names.py`, `normalize.py`, `registries/crossref.py`, `registries/pubmed.py`, `registries/search.py` or `compare.py`), because they concern the shape of a list, the direction of a relation or the spelling of a number, where the other checks compare two strings. Each says where it lives. *Online-first versus print year* and *Container titles* are not suppressions: nothing there is defective, and the entry stays `OK` with an `info` note saying which of the registry's own values matched. *Publishers named by a journal's current owner* is not one either: the entry stays `OK` with an `info` note giving both names.
 
 The list is kept short. A tolerance whose only justification is that a check is noisy belongs in a threshold or in a project's own `.bibaudit.toml`.
 
@@ -627,6 +627,14 @@ Handled in `registries/search.py`, not suppressed. OpenAlex reaches an entry onl
 `_openalex_venue` reads the primary location and then every other location OpenAlex lists, and takes the first source whose type is `journal`, `conference` or `book series`. Borgan's journal is OpenAlex's second location, so the entry is compared against it, and a wrong journal still fails. A work that OpenAlex records only in a repository, Huber's among them (27 of the 44), gets no container, so the entry's container is compared against nothing. That is a gap, and the alternative is a false alarm on every such work.
 
 Observed: `tests/data/openalex_repository_venue_journal_elsewhere.json` and `tests/data/openalex_repository_venue_only.json`.
+
+## Publishers named by a journal's current owner
+
+**What happens.** Crossref's `publisher` is the name of the member that holds the DOI now, and it applies to every work under that DOI, however old. NIEHS published *Environmental Health Perspectives* until the journal passed to the American Chemical Society at the end of 2025, and `10.1289/ehp5444`, a 2019 article, now reads `American Chemical Society (ACS)`. Over three BibLaTeX bibliographies of 274 entries, checked live on 2026-12-21, 24 journal articles stored the publisher printed on the paper against a later owner: *Environmental Health Perspectives* against ACS (12), *Nature Publishing Group* against *Springer Science and Business Media LLC* (8), and *Taylor & Francis* against *Informa UK Limited* (4). Another 42 differed only in how the company is written, as *Elsevier* against *Elsevier BV*. For a report or a thesis the registry often names the service that deposited the work rather than the institution that issued it: Crossref files reports under the Office of Scientific and Technical Information and the Defense Technical Information Center, which host them.
+
+**Handling.** Not a suppression. A journal article is cited without its publisher: biblatex's and BibTeX's `@article` define no `publisher` field, so no standard style prints one, although Better BibTeX exports the one Zotero holds. `compare._check_publisher` therefore compares the publisher of a periodical article, a preprint, a report or a thesis at `info` only. A difference is a `publisher/differs` note, a registry value the entry omits is not reported, and the verdict cannot move. The entry's own type decides, not the internal kind, because a conference paper folds to the same kind as a journal article and a proceedings volume's publisher is printed. The publisher of a book, a chapter, a proceedings paper or a dataset is compared like any other field.
+
+**Accepted miss.** `10.1093/aje/kwae115`, an *American Journal of Epidemiology* article stored with `publisher = {arXiv}` from its preprint, is a `publisher/differs` note rather than a failure. The value is wrong, in a field no style prints.
 
 ## Registries disagreeing with each other
 

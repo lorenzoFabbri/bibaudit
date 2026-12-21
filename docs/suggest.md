@@ -21,7 +21,7 @@ Writing a suggestion changes no verdict and no exit code. The report is the same
 
 Only two kinds of finding reach the suggested copy.
 
-The first is a field the entry has no value for at all, where a consulted registry supplied one. This fills a gap and never adjudicates a disagreement. The fields that can be filled this way are `title`, `year`, `volume`, `number` (BibTeX's field for an issue number), `pages`, `publisher`, and the container. The entry's type decides which field the container goes in: `journal` for an article, `booktitle` for a chapter or a conference paper, `series` for a book. Other types, such as `@misc`, have no field for a container, so `--suggest` proposes none. BibLaTeX defines `journal` as an alias of its own `journaltitle`, so `journal` works in both formats.
+The first is a field the entry has no value for at all, where a consulted registry supplied one. This fills a gap and never adjudicates a disagreement. The fields that can be filled this way are `title`, `year`, `volume`, `number` (BibTeX's field for an issue number), `pages`, `publisher`, and the container. A publisher is proposed only for a type whose citation prints one, such as a book or a chapter, because a journal article's registry publisher is never reported missing. The entry's type decides which field the container goes in: `journal` for an article, `booktitle` for a chapter or a conference paper, `series` for a book. Other types, such as `@misc`, have no field for a container, so `--suggest` proposes none. BibLaTeX defines `journal` as an alias of its own `journaltitle`, so `journal` works in both formats.
 
 The second is a DOI for an entry that had none, where the work was found by search and the candidate corroborated the stored title, first author and year. A candidate carrying a matching title and no author or year data at all to check it against is refused outright, because a title-only match is how a plausible-but-wrong work gets adopted. Only an entry carrying no identifier at all is searched for, so this is the one entry a DOI is ever proposed for: one storing a PMID or an ISBN is resolved by it, and a lookup answers the question a search was standing in for.
 
@@ -36,7 +36,6 @@ Given an entry that stores a correct title, author and year and nothing else, ag
   volume = {5},
   number = {2},
   pages = {100-110},
-  publisher = {Test Publisher},
 }
 ```
 

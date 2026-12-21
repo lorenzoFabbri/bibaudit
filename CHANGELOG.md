@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 A change to what the tool *reports* is a user-visible change even when no signature moved, so verdict and wording changes are listed here alongside API ones. That is the point of the file: somebody deciding whether to re-run an audit needs to know whether the answer could differ.
 
+## [Unreleased]
+
+A journal article, a preprint, a report or a thesis no longer fails, or is reported incomplete, because of its publisher. A difference is now a `publisher/differs` note at `info` severity, shown with `--verbose` and in the JSON report, and a publisher the registry holds and the entry omits is not reported. BibTeX's and biblatex's `@article` have no `publisher` field, so no standard style prints one, and Crossref names whoever holds the DOI now: articles that *Environmental Health Perspectives* published under NIEHS read `American Chemical Society (ACS)` since the journal passed to ACS. Over three BibLaTeX bibliographies with 274 entries (checked live on 2026-12-21), 66 journal articles reported `publisher/mismatch` and 170 reported `publisher/missing`; the publisher alone made 60 entries fail as `FIELD-MISMATCH` and 148 report `INCOMPLETE`. The publisher of a book, a chapter, a conference paper or a dataset is still compared and still fails. `--suggest` no longer adds a `publisher` to an `@article`.
+
 ## [0.1.5] - 2026-12-17
 
 bibaudit reads BibLaTeX, the format Better BibTeX exports from Zotero. It knew only BibTeX's field names, so it reported the journal of nearly every article in such a file as `container/missing` and never compared it. Over three BibLaTeX bibliographies with 268 entries, `container/missing` falls from 245 entries to none, and no journal is reported as a mismatch (measured 2026-12-17). An entry with a wrong journal was `INCOMPLETE` and now fails as `FIELD-MISMATCH`.

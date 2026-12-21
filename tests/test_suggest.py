@@ -43,12 +43,12 @@ def _write_bib(tmp_path: pathlib.Path, name: str, text: str) -> pathlib.Path:
     return path
 
 
-def _smith_result(**ref_overrides: object) -> Result:
+def _smith_result(*, kind: str = "article", **ref_overrides: object) -> Result:
     """smith2020: title/authors/year present and correct; everything else absent."""
     ref = Reference(
         key="smith2020",
         locator="smith.bib:1",
-        kind="article",
+        kind=kind,
         doi="10.1234/smith",
         title="A study of things",
         authors=[Name(family="Smith", given="John")],
@@ -106,12 +106,23 @@ class TestFillsOnlyTrueGaps:
         suggestion = build_suggestion(bib, [_smith_result()])
         assert suggestion is not None
         assert suggestion.entries_changed == 1
-        # container -> journal, volume, issue -> number, pages, publisher: five gaps.
-        assert suggestion.fields_filled == 5
+        # container -> journal, volume, issue -> number, pages: four gaps. The
+        # registry's publisher is not one, because an @article has no field
+        # for it; see test_a_books_publisher_is_proposed.
+        assert suggestion.fields_filled == 4
         assert "journal = {Journal of Testing}" in suggestion.new_text
         assert "volume = {5}" in suggestion.new_text
         assert "number = {2}" in suggestion.new_text
         assert "pages = {100-110}" in suggestion.new_text
+        assert "publisher" not in suggestion.new_text
+
+    def test_a_books_publisher_is_proposed(self, tmp_path: pathlib.Path) -> None:
+        """A book's citation prints its publisher, so the gap is a real one."""
+        bib = _write_bib(
+            tmp_path, "smith.bib", _SMITH_BIB.replace("@article{smith", "@book{smith")
+        )
+        suggestion = build_suggestion(bib, [_smith_result(kind="book")])
+        assert suggestion is not None
         assert "publisher = {Test Publisher}" in suggestion.new_text
 
     @pytest.mark.parametrize(
@@ -199,7 +210,7 @@ class TestFillsOnlyTrueGaps:
         suggestion = build_suggestion(bib, [_smith_result()])
         assert suggestion is not None
         assert suggestion.entries_changed == 1
-        assert suggestion.fields_filled == 5
+        assert suggestion.fields_filled == 4
         assert "\n\t  journal = {Journal of Testing},\n" in suggestion.new_text
 
     def test_an_indented_entry_is_rewritten_only_where_it_gained_a_field(
@@ -217,7 +228,7 @@ class TestFillsOnlyTrueGaps:
         suggestion = build_suggestion(bib, [_smith_result()])
         assert suggestion is not None
         assert "\t@article{smith2020,\n" in suggestion.new_text
-        assert "\n\t  publisher = {Test Publisher},\n\t}\n" in suggestion.new_text
+        assert "\n\t  pages = {100-110},\n\t}\n" in suggestion.new_text
         # The untouched entry survives byte for byte, indentation included.
         assert (
             "\t@article{jones2019,\n\t  title = {Another study},\n"
@@ -329,7 +340,7 @@ class TestWriteSuggestionsNeverTouchesTheOriginal:
         assert len(outcomes) == 1
         assert (tmp_path / "smith.suggested.bib").is_file()
         assert (tmp_path / "smith.suggested.diff").is_file()
-        assert outcomes[0].fields_filled == 5
+        assert outcomes[0].fields_filled == 4
 
     def test_no_files_written_when_nothing_is_suggestable(self, tmp_path: pathlib.Path) -> None:
         bib = _write_bib(tmp_path, "smith.bib", _SMITH_BIB)

@@ -90,6 +90,70 @@ def make_record(**overrides: object) -> Record:
     return Record(**base)  # type: ignore[arg-type]
 
 
+class TestPublisherTheCitationDoesNotCarry:
+    """A journal article's publisher is compared at ``info``, never as an error.
+
+    BibTeX's and biblatex's ``@article`` define no ``publisher`` field, and
+    Crossref names whoever holds the DOI now: 10.1289/ehp5444, a 2019 article
+    in *Environmental Health Perspectives*, reads ``American Chemical Society
+    (ACS)`` since NIEHS passed the journal to ACS.
+    """
+
+    ACS = "American Chemical Society (ACS)"
+
+    def _publisher(self, result: Result) -> list[tuple[str, str]]:
+        return [(i.kind, i.severity) for i in result.issues if i.field == "publisher"]
+
+    @pytest.mark.parametrize(
+        "kind",
+        [
+            "article",
+            "journalArticle",
+            "magazineArticle",
+            "newspaperArticle",
+            "article-journal",
+            "article-magazine",
+            "article-newspaper",
+            "preprint",
+            "report",
+            "thesis",
+        ],
+    )
+    def test_a_different_name_is_a_note_and_the_entry_stays_ok(self, kind: str) -> None:
+        result = compare(
+            make_ref(kind=kind, publisher="Environmental Health Perspectives"),
+            {"crossref": make_record(publisher=self.ACS)},
+        )
+        assert self._publisher(result) == [("differs", "info")]
+        assert not result.fails
+
+    def test_a_publisher_the_entry_omits_is_not_reported(self) -> None:
+        result = compare(make_ref(), {"crossref": make_record(publisher=self.ACS)})
+        assert self._publisher(result) == []
+        assert result.verdict == "OK"
+
+    def test_a_case_difference_is_still_cosmetic(self) -> None:
+        result = compare(
+            make_ref(publisher="american chemical society (acs)"),
+            {"crossref": make_record(publisher=self.ACS)},
+        )
+        assert self._publisher(result) == [("cosmetic", "info")]
+
+    @pytest.mark.parametrize("kind", ["inproceedings", "conferencePaper", "book", "incollection"])
+    def test_a_kind_whose_citation_prints_a_publisher_still_fails(self, kind: str) -> None:
+        """A proceedings volume's or a book's publisher is printed, so it is weighed."""
+        result = compare(
+            make_ref(kind=kind, publisher="Environmental Health Perspectives"),
+            {"crossref": make_record(publisher=self.ACS)},
+        )
+        assert ("mismatch", "error") in self._publisher(result)
+        assert result.fails
+
+    def test_a_book_missing_its_publisher_is_still_incomplete(self) -> None:
+        result = compare(make_ref(kind="book"), {"crossref": make_record(publisher=self.ACS)})
+        assert ("missing", "warning") in self._publisher(result)
+
+
 class TestCleanEntry:
     def test_a_fully_correct_entry_is_ok(self) -> None:
         result = compare(make_ref(), {"crossref": make_record()})
@@ -2266,7 +2330,12 @@ class TestTheListOfFieldsAdjudicated:
             ({"volume": "48"}, {}),
             ({"issue": "3"}, {}),
             ({"pages": "999-1001"}, {}),
-            ({"publisher": "Elsevier"}, {"publisher": "Oxford University Press"}),
+            # A conference paper, because a journal article's publisher is
+            # compared at ``info`` only; see TestPublisherTheCitationDoesNotCarry.
+            (
+                {"kind": "inproceedings", "publisher": "Elsevier"},
+                {"publisher": "Oxford University Press"},
+            ),
             ({"pmid": "9500320"}, {}),
         ]
         seen: set[str] = set()
