@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 A change to what the tool *reports* is a user-visible change even when no signature moved, so verdict and wording changes are listed here alongside API ones. That is the point of the file: somebody deciding whether to re-run an audit needs to know whether the answer could differ.
 
-## [Unreleased]
+## [0.1.6] - 2026-12-21
 
 A journal article, a preprint, a report or a thesis no longer fails, or is reported incomplete, because of its publisher. A difference is now a `publisher/differs` note at `info` severity, shown with `--verbose` and in the JSON report, and a publisher the registry holds and the entry omits is not reported. BibTeX's and biblatex's `@article` have no `publisher` field, so no standard style prints one, and Crossref names whoever holds the DOI now: articles that *Environmental Health Perspectives* published under NIEHS read `American Chemical Society (ACS)` since the journal passed to ACS. Over three BibLaTeX bibliographies with 274 entries (checked live on 2026-12-21), 66 journal articles reported `publisher/mismatch` and 170 reported `publisher/missing`; the publisher alone made 60 entries fail as `FIELD-MISMATCH` and 148 report `INCOMPLETE`. The publisher of a book, a chapter, a conference paper or a dataset is still compared and still fails. `--suggest` no longer adds a `publisher` to an `@article`.
 
@@ -216,6 +216,7 @@ Nothing here relaxes a check to make a report quieter: every suppression added i
 - **`--suggest` proposed nothing for an entry that does not start in column 1.** An entry's source span was located at the start of its first line while bibtexparser's `raw` starts at the `@`, so any leading whitespace failed the verbatim check and the entry was dropped from the span map without a word. A file exported with every entry indented got an empty suggestion, and one entry moved by hand got a suggestion missing exactly that entry. The fields added to an indented entry now also keep the file's own indentation, and its closing brace keeps its own.
 - **A bibliography reached both from the command line and from a document's front matter was read twice.** Discovery resolves the paths it finds while the command line keeps what was typed, so the two compared unequal and every entry was collected twice. `_deduplicate` collapses on the identifier, so entries carrying a DOI survived it and the rest did not: the summary over-counted an arbitrary part of the file. Inputs are now compared as resolved paths, which also covers `bibaudit check notes/ notes/references.bib` and a `--bibliography` repeating a file already named.
 
+[0.1.6]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.6
 [0.1.5]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.5
 [0.1.4]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.4
 [0.1.3]: https://github.com/lorenzoFabbri/bibaudit/releases/tag/v0.1.3
