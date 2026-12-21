@@ -636,6 +636,20 @@ Observed: `tests/data/openalex_repository_venue_journal_elsewhere.json` and `tes
 
 **Accepted miss.** `10.1093/aje/kwae115`, an *American Journal of Epidemiology* article stored with `publisher = {arXiv}` from its preprint, is a `publisher/differs` note rather than a failure. The value is wrong, in a field no style prints.
 
+## A book's publisher named with words added
+
+**What happens.** Registries name a book's or a chapter's publisher with more words than the title page or the bibliography does. Crossref's book deposits name the imprint with its place, and some run the place into the name with no space between them. Crossref and Open Library also write a company with its legal form, a parenthetical, a founder's name or its initials. Nobody's record is wrong; the two sides name one company differently.
+
+**Observed.** `10.1007/978-3-7643-8340-4_6`, a chapter cited with `publisher = {Springer}` in one of three BibLaTeX bibliographies checked live on 2026-12-21, is deposited as `Springer Basel`, and `10.1007/978-1-4419-9782-1` as `Springer New York`. `10.1093/oso/9780197510728.001.0001` is deposited as `Oxford University PressNew York` and `10.55418/9781933477275-15` as `American Registry of PathologyArlington, Virginia`. Open Library gives the first publisher of ISBN 9781608318049 as `LWW`, the initials of *Lippincott Williams & Wilkins*. The same company appears as `Walter de Gruyter GmbH` for *De Gruyter* (`10.2202/1544-6115.1175`) and as `Cambridge University Press (CUP)`.
+
+**Reported as.** `the registry's publisher name contains the stored one` or `the stored publisher name contains the registry's`, followed, where a form had to be changed first, by `, once a place run into the name is separated` or `, once an acronym is expanded`. An acronym that expands to the whole other name reports `the publisher names match, once an acronym is expanded`.
+
+**Detection.** `benign._publisher_name_form`, for the kinds whose publisher is weighed (books, chapters, proceedings papers, datasets; see *Publishers named by a journal's current owner* above for the rest). The difference is accepted when one name's folded words are a whole-word run inside the other's. That covers a place, a legal form, a parenthetical and a founder's name without a list of any of them: `Elsevier` is a run of `Elsevier BV`, and `De Gruyter` of `Walter de Gruyter GmbH`. Two more forms are tried on the way. The registry's name is split where a lowercase letter meets a capital, but only as an alternative, because `BioMed` and `McGraw` are written that way on purpose. A word in capitals on either side may stand for a run of the other name whose word initials spell it in order, starting on its first letter and ending on its last; `_is_initialism_of` checks the letters between, so `LWW` skips the *and* in *Lippincott Williams & Wilkins*.
+
+**Guard.** The run must hold a word other than *press*, *publishing*, *publishers*, *publications*, *group*, *media*, *books*, *university*, *society*, *association*, *institute*, *international*, *verlag*, *and*, *of*, *the* or *for*, so `University Press` is not cleared against `Oxford University Press`. Nothing has been seen reaching this guard: no stored publisher in the cache or the test data is made only of those words.
+
+**What it does not cover.** An imprint against its owner (`Academic Press` against `Elsevier`, `Chapman & Hall/CRC` against `CRC Press`) cannot be recognised without a list of companies, and still fails. Neither can a pair decorated differently on both sides, such as `Elsevier Ltd` against `Elsevier BV`. None was seen on a book or a chapter. The accepted miss is an unrelated company whose name begins with another's: `Springer` against *Springer Publishing Company* is cleared.
+
 ## Registries disagreeing with each other
 
 Not an artifact and not suppressed. When Crossref and PubMed hold different values for the same field, the result is `DISPUTED` and both values are printed. The tool has no basis for choosing between two curated sources, and choosing one would be the same overreach as rewriting the bibliography.

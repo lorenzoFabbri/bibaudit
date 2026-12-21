@@ -1432,6 +1432,89 @@ class TestContainerAcronymPrefix:
         ) is None
 
 
+class TestPublisherNameForm:
+    """Crossref and Open Library name a book's publisher with words added.
+
+    ``Springer Basel`` for 10.1007/978-3-7643-8340-4_6, cited as *Springer*;
+    ``Oxford University PressNew York`` for 10.1093/oso/9780197510728.001.0001;
+    ``LWW`` for ISBN 9781608318049, *Lippincott Williams & Wilkins*.
+    """
+
+    CONTAINS_STORED = "the registry's publisher name contains the stored one"
+    CONTAINS_REGISTRY = "the stored publisher name contains the registry's"
+    PLACE = ", once a place run into the name is separated"
+    ACRONYM = ", once an acronym is expanded"
+
+    @pytest.mark.parametrize(
+        ("stored", "registry", "reason"),
+        [
+            ("Springer", "Springer Basel", CONTAINS_STORED),
+            ("Elsevier", "Elsevier BV", CONTAINS_STORED),
+            ("Cambridge University Press", "Cambridge University Press (CUP)", CONTAINS_STORED),
+            ("De Gruyter", "Walter de Gruyter GmbH", CONTAINS_STORED),
+            ("SAGE Publications Ltd STM", "SAGE Publications", CONTAINS_REGISTRY),
+            ("Oxford University Press", "Oxford University PressNew York", CONTAINS_STORED + PLACE),
+            (
+                "American Registry of Pathology",
+                "American Registry of PathologyArlington, Virginia",
+                CONTAINS_STORED + PLACE,
+            ),
+            ("Lippincott Williams & Wilkins", "LWW", "the publisher names match" + ACRONYM),
+            ("Multidisciplinary Digital Publishing Institute", "MDPI AG", CONTAINS_STORED + ACRONYM),
+            ("BMJ", "British Medical Journal Publishing Group", CONTAINS_STORED + ACRONYM),
+            ("SAGE", "Statistical Analysis Group Europe", "the publisher names match" + ACRONYM),
+        ],
+    )
+    def test_the_same_company_under_a_longer_name_is_an_artifact(
+        self, stored: str, registry: str, reason: str
+    ) -> None:
+        assert classify("publisher", stored, registry) == reason
+
+    @pytest.mark.parametrize(
+        ("stored", "registry"),
+        [
+            ("Academic Press", "Elsevier"),
+            ("Chapman & Hall/CRC", "CRC Press"),
+            ("American Chemical Society", "American Physical Society"),
+            ("Cambridge Scholars Publishing", "Cambridge University Press"),
+            ("University Press", "Oxford University Press"),
+            ("Elsevier Ltd", "Elsevier BV"),
+            ("arXiv", "Oxford University Press (OUP)"),
+            # No run of the other name has initials spelling ACS.
+            ("ACS", "American Physical Society"),
+            # The run must end on a word its last letter spells: *Journals*
+            # is not part of what ACS stands for.
+            ("ACS Books", "American Chemical Society Journals Books"),
+            # Only a word written in capitals is read as an acronym.
+            ("Sage", "Statistical Analysis Group Europe"),
+        ],
+    )
+    def test_a_different_company_still_fires(self, stored: str, registry: str) -> None:
+        assert classify("publisher", stored, registry) is None
+
+    def test_a_split_that_is_not_needed_is_not_imposed(self) -> None:
+        """``BioMed`` is written that way, and a split would lose the match."""
+        assert classify("publisher", "BioMed Central", "BioMed Central Ltd") == self.CONTAINS_STORED
+
+    def test_the_rule_reads_the_publisher_alone(self) -> None:
+        assert classify("container", "Springer", "Springer Basel") is None
+
+    def test_a_book_cited_with_the_shorter_name_is_reported_as_an_artifact(self) -> None:
+        result = compare(
+            make_ref(kind="book", publisher="Springer"),
+            {"crossref": make_record(kind="book", publisher="Springer Basel")},
+        )
+        assert artifacts(result, "publisher") == [self.CONTAINS_STORED]
+        assert errors(result, "publisher") == []
+
+    def test_a_book_cited_with_another_company_still_fails(self) -> None:
+        result = compare(
+            make_ref(kind="book", publisher="Academic Press"),
+            {"crossref": make_record(kind="book", publisher="Elsevier")},
+        )
+        assert errors(result, "publisher") == ["mismatch"]
+
+
 class TestRedirectingAggregatorDoi:
     def test_a_jstor_doi_redirecting_to_the_publisher_is_not_a_defect(self) -> None:
         assert classify("doi", "10.2307/2669548", "10.1111/j.1540-5907.2000.tb00000.x") == (

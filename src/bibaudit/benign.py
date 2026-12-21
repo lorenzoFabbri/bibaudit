@@ -907,6 +907,128 @@ def _container_acronym_prefix(field: str, stored: str, registry: str, ref: Refer
     return None
 
 
+#: Words a publisher's name shares with unrelated publishers. A name made of
+#: these alone identifies no company, so it cannot be the run one name is found
+#: inside the other by :func:`_publisher_name_form`.
+#:
+#: This is a guard, not a suppression, and nothing has been seen reaching it:
+#: no stored publisher in the cache or the test data is made only of these
+#: words. It keeps ``University Press`` from being cleared against ``Oxford
+#: University Press``.
+_GENERIC_PUBLISHER_WORDS = frozenset(
+    {
+        "press", "publishing", "publishers", "publications", "group", "media",
+        "books", "university", "society", "association", "institute",
+        "international", "verlag", "and", "of", "the", "for",
+    }
+)
+
+#: A lowercase letter followed directly by a capital: where Crossref's book
+#: deposits run the publisher's place into its name (``Oxford University
+#: PressNew York``).
+_GLUED_PLACE = re.compile(r"(?<=[a-z])(?=[A-Z])")
+
+#: A word written in capitals, which may stand for a run of the other name.
+_ACRONYM_WORD = re.compile(r"\b[A-Z][A-Z0-9]{1,9}\b")
+
+
+def _contains_run(longer: list[str], shorter: list[str]) -> bool:
+    """True if *shorter* is a whole-word run inside *longer*.
+
+    The run must hold a word outside :data:`_GENERIC_PUBLISHER_WORDS`.
+    """
+    width = len(shorter)
+    if all(word in _GENERIC_PUBLISHER_WORDS for word in shorter):
+        return False
+    return any(longer[i : i + width] == shorter for i in range(len(longer) - width + 1))
+
+
+def _acronym_expansions(name: str, other: list[str]) -> list[list[str]]:
+    """*name*'s folded words with one capitalised word replaced by a run of *other*.
+
+    The run's word initials must spell the acronym in order, starting on its
+    first letter and ending on its last, which :func:`_is_initialism_of`
+    checks for the letters between: ``LWW`` stands for *Lippincott Williams
+    and Wilkins*, skipping *and*.
+    """
+    words = fold(name).split()
+    capitals = {fold(match) for match in _ACRONYM_WORD.findall(name)}
+    expansions: list[list[str]] = []
+    for at, acronym in enumerate(words):
+        if acronym not in capitals:
+            continue
+        for start in range(len(other)):
+            for end in range(start + 1, len(other) + 1):
+                run = other[start:end]
+                if run[0][0] != acronym[0] or run[-1][0] != acronym[-1]:
+                    continue
+                if _is_initialism_of(acronym, " ".join(run)):
+                    expansions.append([*words[:at], *run, *words[at + 1 :]])
+    return expansions
+
+
+def _publisher_name_form(field: str, stored: str, registry: str, ref: Reference, rec: Record) -> str | None:
+    """One publisher name is the other with words added: the same company.
+
+    Instances: 10.1007/978-3-7643-8340-4_6, a chapter cited with
+    ``publisher = {Springer}``, deposited as ``Springer Basel``; 10.1007/978-1-
+    4419-9782-1 as ``Springer New York``. Crossref's book deposits name the
+    imprint with its place, and some run the place into the name with no
+    space: ``Oxford University PressNew York`` (10.1093/oso/9780197510728.001.0001),
+    ``American Registry of PathologyArlington, Virginia``
+    (10.55418/9781933477275-15). The same company also appears with a legal
+    form or a parenthetical (``Walter de Gruyter GmbH`` for *De Gruyter*,
+    10.2202/1544-6115.1175; ``Cambridge University Press (CUP)``), and Open
+    Library gives ISBN 9781608318049's publisher as ``LWW``, the initials of
+    *Lippincott Williams & Wilkins*.
+
+    The difference is accepted when one name's folded words are a whole-word
+    run inside the other's. No list of legal forms or places is needed for
+    that: ``Elsevier`` is a run of ``Elsevier BV``, ``De Gruyter`` of ``Walter
+    de Gruyter GmbH``. Two further forms are tried on the way: the registry's
+    name with a lowercase-to-capital join split, and either name with a word
+    in capitals replaced by a run of the other name whose initials spell it.
+    The split is tried, not imposed, because ``BioMed`` and ``McGraw`` are
+    written that way on purpose.
+
+    Not accepted: an imprint against its owner (``Academic Press`` against
+    ``Elsevier``, ``Chapman & Hall/CRC`` against ``CRC Press``), which no rule
+    can recognise without a list of companies; a pair decorated differently on
+    both sides (``Elsevier Ltd`` against ``Elsevier BV``); a run made only of
+    :data:`_GENERIC_PUBLISHER_WORDS`. The accepted miss is an unrelated
+    company whose name begins with another's, such as ``Springer`` against
+    *Springer Publishing Company*.
+    """
+    if field != "publisher":
+        return None
+    stored_words = fold(stored).split()
+    candidates: list[tuple[list[str], list[str], str]] = [
+        (stored_words, fold(registry).split(), "")
+    ]
+    split = _GLUED_PLACE.sub(" ", registry)
+    if split != registry:
+        candidates.append(
+            (stored_words, fold(split).split(), ", once a place run into the name is separated")
+        )
+    registry_words = fold(registry).split()
+    candidates.extend(
+        (expanded, registry_words, ", once an acronym is expanded")
+        for expanded in _acronym_expansions(stored, registry_words)
+    )
+    candidates.extend(
+        (stored_words, expanded, ", once an acronym is expanded")
+        for expanded in _acronym_expansions(registry, stored_words)
+    )
+    for ours, theirs, how in candidates:
+        if ours == theirs:
+            return "the publisher names match" + how
+        if _contains_run(theirs, ours):
+            return "the registry's publisher name contains the stored one" + how
+        if _contains_run(ours, theirs):
+            return "the stored publisher name contains the registry's" + how
+    return None
+
+
 def _doi_redirecting_prefix(field: str, stored: str, registry: str, ref: Reference, rec: Record) -> str | None:
     """Stored DOI belongs to an aggregator that redirects to the publisher's.
 
@@ -970,6 +1092,7 @@ CHECKS: tuple[ArtifactCheck, ...] = (
     _container_medline_subtitle,
     _container_medline_qualifier,
     _container_acronym_prefix,
+    _publisher_name_form,
     _doi_redirecting_prefix,
     _pmid_pmc_accession,
 )
