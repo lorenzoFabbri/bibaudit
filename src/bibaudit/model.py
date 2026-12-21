@@ -172,6 +172,11 @@ class Reference:
     #: Normalised across adapters: article, chapter, book, preprint, thesis,
     #: report, dataset, webpage, other.
     kind: str = "other"
+    #: The entry's type as its own format names it (``inproceedings``,
+    #: ``conferencePaper``, ``paper-conference``), or empty when the input has
+    #: none. ``kind`` folds a conference paper onto ``article``, and the two
+    #: differ in whether a citation prints the publisher.
+    source_type: str = ""
 
     doi: str | None = None
     pmid: str | None = None

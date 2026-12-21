@@ -26,6 +26,8 @@ from typing import Any
 import pytest
 
 import bibaudit
+from bibaudit.adapters import zotero
+from bibaudit.adapters.bibtex import parse_bibtex
 from bibaudit.compare import (
     _NO_RETRACTION_SIGNAL,
     CHECKED_FIELDS,
@@ -152,6 +154,68 @@ class TestPublisherTheCitationDoesNotCarry:
     def test_a_book_missing_its_publisher_is_still_incomplete(self) -> None:
         result = compare(make_ref(kind="book"), {"crossref": make_record(publisher=self.ACS)})
         assert ("missing", "warning") in self._publisher(result)
+
+
+class TestPublisherByTheTypeEachReaderReports:
+    """Every reader folds a conference paper onto ``article``; the entry's own type decides.
+
+    Built through the readers, not by hand, because a hand-built
+    ``Reference(kind="inproceedings")`` is a value no reader produces.
+    """
+
+    STORED = "Environmental Health Perspectives"
+
+    @staticmethod
+    def _from_bib(tmp_path: Path, entry_type: str, publisher: str) -> Reference:
+        path = tmp_path / "references.bib"
+        path.write_text(f"@{entry_type}{{k,\n  title = {{T}},\n  publisher = {{{publisher}}}\n}}\n")
+        [ref], _ = parse_bibtex(path)
+        return ref
+
+    @staticmethod
+    def _from_zotero_json(tmp_path: Path, item_type: str, publisher: str) -> Reference:
+        path = tmp_path / "items.json"
+        path.write_text(json.dumps([{"key": "K", "itemType": item_type, "publisher": publisher}]))
+        [ref] = zotero.read_zotero(path)
+        return ref
+
+    @staticmethod
+    def _from_zotero_sqlite(tmp_path: Path, item_type: str, publisher: str) -> Reference:
+        return zotero._build_reference_from_row("K", item_type, {"publisher": publisher}, [])
+
+    @staticmethod
+    def _from_csl(tmp_path: Path, csl_type: str, publisher: str) -> Reference:
+        path = tmp_path / "csl.json"
+        path.write_text(json.dumps([{"id": "a", "type": csl_type, "publisher": publisher}]))
+        [ref] = zotero.read_csl_json(path)
+        return ref
+
+    def _severity(self, ref: Reference) -> str:
+        filled = dataclasses.replace(
+            make_ref(), kind=ref.kind, source_type=ref.source_type, publisher=ref.publisher
+        )
+        result = compare(filled, {"crossref": make_record(publisher="American Chemical Society (ACS)")})
+        [issue] = [i for i in result.issues if i.field == "publisher"]
+        return issue.severity
+
+    @pytest.mark.parametrize(
+        ("reader", "own_type", "severity"),
+        [
+            ("_from_bib", "article", "info"),
+            ("_from_bib", "inproceedings", "error"),
+            ("_from_zotero_json", "journalArticle", "info"),
+            ("_from_zotero_json", "conferencePaper", "error"),
+            ("_from_zotero_sqlite", "journalArticle", "info"),
+            ("_from_zotero_sqlite", "conferencePaper", "error"),
+            ("_from_csl", "article-journal", "info"),
+            ("_from_csl", "paper-conference", "error"),
+        ],
+    )
+    def test_a_conference_papers_publisher_is_weighed_and_an_articles_is_not(
+        self, tmp_path: Path, reader: str, own_type: str, severity: str
+    ) -> None:
+        ref = getattr(self, reader)(tmp_path, own_type, self.STORED)
+        assert self._severity(ref) == severity
 
 
 class TestCleanEntry:

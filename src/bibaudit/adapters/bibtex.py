@@ -327,6 +327,7 @@ def _entry_to_reference(path: pathlib.Path, entry: Entry) -> Reference:
         key=entry.key,
         locator=entry_locator(path, entry.key),
         kind=kind,
+        source_type=entry.entry_type,
         doi=_extract_doi(fields),
         pmid=_extract_pmid(fields),
         isbn=_first(fields, "isbn"),

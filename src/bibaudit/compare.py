@@ -292,10 +292,11 @@ def _alternate_containers(ctx: _Context) -> list[tuple[str, str]]:
 #: Entry types, folded as :func:`~bibaudit.normalize.normalize_kind` folds them,
 #: of a periodical article. BibTeX's and biblatex's ``@article`` define no
 #: ``publisher`` field, so no standard style prints one, and the CSL and Zotero
-#: types listed are the same works exported another way. The raw type is read
-#: rather than the internal kind because ``inproceedings`` and
-#: ``conferencePaper`` also fold to ``article``, and a proceedings volume's
-#: publisher is printed.
+#: types listed are the same works exported another way. They are matched
+#: against :attr:`~bibaudit.model.Reference.source_type`, not the internal
+#: kind, because ``inproceedings`` and ``conferencePaper`` also fold to
+#: ``article``, and a proceedings volume's publisher is printed. An input with
+#: no type of its own, such as a DOI listed in a note, falls back to the kind.
 _PERIODICAL_TYPES = frozenset(
     {
         "article",
@@ -321,7 +322,8 @@ def _unweighed_publisher_note(ref: Reference) -> str | None:
     files reports under the Office of Scientific and Technical Information and
     the Defense Technical Information Center, which host them.
     """
-    if normalize_kind(ref.kind) == "preprint" or fold(ref.kind).replace(" ", "-") in _PERIODICAL_TYPES:
+    own_type = fold(ref.source_type or ref.kind).replace(" ", "-")
+    if normalize_kind(ref.kind) == "preprint" or own_type in _PERIODICAL_TYPES:
         return (
             "a journal article or preprint is cited without its publisher, and "
             "the registry names whoever holds the DOI now"
